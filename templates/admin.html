@@ -1,0 +1,1249 @@
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FreshTrack | Admin Dashboard</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <style>
+        :root {
+            --green: #159957;
+            --dark-green: #087443;
+            --light-green: #e9f8ef;
+            --bg: #f5f7f6;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --border: #e5e7eb;
+            --white: #ffffff;
+            --red: #dc2626;
+            --orange: #d97706;
+            --blue: #2563eb;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, sans-serif;
+        }
+
+        .layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 245px;
+            background: #103d2b;
+            color: white;
+            padding: 24px 16px;
+            flex-shrink: 0;
+        }
+
+        .brand {
+            font-size: 23px;
+            font-weight: 800;
+            margin: 0 0 8px;
+        }
+
+        .brand span { color: #6ee7a4; }
+
+        .sidebar small {
+            color: #b8d9c8;
+            display: block;
+            margin-bottom: 30px;
+        }
+
+        .nav-link {
+            display: block;
+            width: 100%;
+            color: #d9eee2;
+            text-decoration: none;
+            border: 0;
+            background: transparent;
+            padding: 13px 14px;
+            border-radius: 9px;
+            text-align: left;
+            font-size: 14px;
+            cursor: pointer;
+            margin: 4px 0;
+        }
+
+        .nav-link:hover,
+        .nav-link.active {
+            background: #1b6848;
+            color: white;
+        }
+
+        .main {
+            flex: 1;
+            min-width: 0;
+            padding: 25px;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        h1 { margin: 0; font-size: 26px; }
+        h2 { font-size: 19px; margin: 0 0 18px; }
+        h3 { font-size: 16px; margin: 0 0 12px; }
+
+        .muted { color: var(--muted); font-size: 13px; }
+
+        .button {
+            border: 0;
+            border-radius: 7px;
+            padding: 10px 15px;
+            background: var(--green);
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .button:hover { background: var(--dark-green); }
+
+        .button.secondary { background: #374151; }
+        .button.danger { background: var(--red); }
+        .button.blue { background: var(--blue); }
+        .button.orange { background: var(--orange); }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(150px, 1fr));
+            gap: 16px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card, .panel {
+            background: var(--white);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 19px;
+            box-shadow: 0 2px 8px rgba(0,0,0,.025);
+        }
+
+        .stat-card p {
+            color: var(--muted);
+            font-size: 13px;
+            margin: 0 0 10px;
+        }
+
+        .stat-card strong {
+            font-size: 27px;
+            color: var(--dark-green);
+        }
+
+        .content-section {
+            display: none;
+        }
+
+        .content-section.active {
+            display: block;
+        }
+
+        .panel { margin-bottom: 20px; }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+
+        .table-wrap { overflow-x: auto; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 650px;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 12px 10px;
+            border-bottom: 1px solid var(--border);
+            font-size: 13px;
+        }
+
+        th {
+            color: #4b5563;
+            background: #f9fafb;
+            font-weight: 700;
+        }
+
+        td { color: #374151; }
+
+        .status {
+            display: inline-block;
+            padding: 5px 9px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #f3f4f6;
+        }
+
+        .status.good { background: #dcfce7; color: #166534; }
+        .status.warning { background: #fef3c7; color: #92400e; }
+        .status.bad { background: #fee2e2; color: #991b1b; }
+        .status.info { background: #dbeafe; color: #1e40af; }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(150px, 1fr));
+            gap: 12px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            border: 1px solid #d1d5db;
+            border-radius: 7px;
+            padding: 11px;
+            font-size: 14px;
+            background: white;
+        }
+
+        textarea {
+            min-height: 75px;
+            resize: vertical;
+        }
+
+        .form-actions {
+            margin-top: 13px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .notice {
+            padding: 12px 14px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            display: none;
+            font-size: 13px;
+        }
+
+        .notice.success {
+            display: block;
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .notice.error {
+            display: block;
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+
+        .toolbar input { max-width: 300px; }
+
+        .empty {
+            color: var(--muted);
+            padding: 20px;
+            text-align: center;
+        }
+
+        .mobile-menu { display: none; }
+
+        @media (max-width: 1000px) {
+            .stats { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        @media (max-width: 700px) {
+            .layout { display: block; }
+
+            .sidebar {
+                width: 100%;
+                display: none;
+            }
+
+            .sidebar.open { display: block; }
+
+            .main { padding: 16px; }
+
+            .mobile-menu { display: inline-block; }
+
+            .stats { grid-template-columns: 1fr 1fr; }
+
+            .form-grid { grid-template-columns: 1fr; }
+
+            h1 { font-size: 21px; }
+        }
+    </style>
+</head>
+
+<body>
+<div class="layout">
+
+    <aside class="sidebar" id="sidebar">
+        <div class="brand">Fresh<span>Track</span></div>
+        <small>Fresh Produce Management</small>
+
+        <button class="nav-link active" data-section="overview">📊 Dashboard Overview</button>
+        <button class="nav-link" data-section="products">🥬 Products</button>
+        <button class="nav-link" data-section="customers">👥 Customers</button>
+        <button class="nav-link" data-section="warehouses">🏬 Warehouses</button>
+        <button class="nav-link" data-section="inventory">📦 Inventory</button>
+        <button class="nav-link" data-section="orders">🛒 Orders</button>
+        <button class="nav-link" data-section="shipments">🚚 Shipments</button>
+        <button class="nav-link" data-section="demand">📈 Demand Tracking</button>
+        <button class="nav-link" data-section="market">💹 Market Prices</button>
+
+        <hr style="border-color:#38634e; margin:25px 0;">
+
+        <a class="nav-link" href="{{ url_for('logout') }}">🚪 Logout</a>
+    </aside>
+
+    <main class="main">
+
+        <div class="topbar">
+            <div>
+                <button class="button mobile-menu" onclick="toggleSidebar()">☰</button>
+                <h1 id="pageTitle">Dashboard Overview</h1>
+                <div class="muted">Manage your FreshTrack platform</div>
+            </div>
+
+            <button class="button secondary" onclick="refreshCurrentSection()">↻ Refresh</button>
+        </div>
+
+        <div id="message" class="notice"></div>
+
+        <!-- OVERVIEW -->
+        <section class="content-section active" id="overview">
+
+            <div class="stats">
+                <div class="stat-card">
+                    <p>Total Products</p>
+                    <strong id="totalProducts">0</strong>
+                </div>
+
+                <div class="stat-card">
+                    <p>Total Customers</p>
+                    <strong id="totalCustomers">0</strong>
+                </div>
+
+                <div class="stat-card">
+                    <p>Total Orders</p>
+                    <strong id="totalOrders">0</strong>
+                </div>
+
+                <div class="stat-card">
+                    <p>Total Warehouses</p>
+                    <strong id="totalWarehouses">0</strong>
+                </div>
+
+                <div class="stat-card">
+                    <p>Total Revenue</p>
+                    <strong id="totalRevenue">₹0</strong>
+                </div>
+
+                <div class="stat-card">
+                    <p>Pending Orders</p>
+                    <strong id="pendingOrders">0</strong>
+                </div>
+
+                <div class="stat-card">
+                    <p>Total Shipments</p>
+                    <strong id="totalShipments">0</strong>
+                </div>
+
+                <div class="stat-card">
+                    <p>Demand Events</p>
+                    <strong id="totalDemand">0</strong>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>Recent Orders</h2>
+                    <button class="button" onclick="showSection('orders')">View Orders</button>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Customer</th>
+                            <th>Product</th>
+                            <th>Quantity</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                        </tr>
+                        </thead>
+                        <tbody id="recentOrdersBody">
+                        <tr><td colspan="6" class="empty">Loading orders...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- PRODUCTS -->
+        <section class="content-section" id="products">
+
+            <div class="panel">
+                <h2>Add New Product</h2>
+
+                <form id="productForm">
+                    <div class="form-grid">
+                        <input name="name" placeholder="Product name" required>
+
+                        <select name="category" required>
+                            <option value="">Select category</option>
+                            <option>Fruits</option>
+                            <option>Vegetables</option>
+                            <option>Leafy Vegetables</option>
+                        </select>
+
+                        <input name="price" type="number" min="0" step="0.01"
+                               placeholder="Selling price (₹)" required>
+
+                        <input name="unit" placeholder="Unit (kg, piece, bunch)" value="kg">
+
+                        <input name="image" placeholder="Image URL (optional)">
+
+                        <input name="description" placeholder="Product description">
+                    </div>
+
+                    <div class="form-actions">
+                        <button class="button" type="submit">Add Product</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>Product Management</h2>
+                    <input id="productSearch" placeholder="Search products..." oninput="filterTable('productsTable', this.value)">
+                </div>
+
+                <div class="table-wrap">
+                    <table id="productsTable">
+                        <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Product</th>
+                            <th>Category</th>
+                            <th>Price</th>
+                            <th>Unit</th>
+                            <th>Action</th>
+                        </tr>
+                        </thead>
+                        <tbody id="productsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- CUSTOMERS -->
+        <section class="content-section" id="customers">
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>Customer Management</h2>
+                    <input placeholder="Search customers..." oninput="filterTable('customersTable', this.value)">
+                </div>
+
+                <div class="table-wrap">
+                    <table id="customersTable">
+                        <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Phone</th>
+                            <th>Region</th>
+                            <th>Registered</th>
+                        </tr>
+                        </thead>
+                        <tbody id="customersBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- WAREHOUSES -->
+        <section class="content-section" id="warehouses">
+            <div class="panel">
+                <h2>Add Warehouse</h2>
+
+                <form id="warehouseForm">
+                    <div class="form-grid">
+                        <input name="name" placeholder="Warehouse name" required>
+                        <input name="location" placeholder="Location" required>
+                        <input name="latitude" type="number" step="any" placeholder="Latitude (optional)">
+                        <input name="longitude" type="number" step="any" placeholder="Longitude (optional)">
+                    </div>
+
+                    <div class="form-actions">
+                        <button class="button" type="submit">Add Warehouse</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="panel">
+                <h2>Warehouse List</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Location</th>
+                            <th>Latitude</th>
+                            <th>Longitude</th>
+                        </tr>
+                        </thead>
+                        <tbody id="warehousesBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- INVENTORY -->
+        <section class="content-section" id="inventory">
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>Inventory Management</h2>
+                    <button class="button" onclick="loadInventory()">Refresh Inventory</button>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Inventory ID</th>
+                            <th>Product</th>
+                            <th>Warehouse</th>
+                            <th>Quantity</th>
+                            <th>Reserved</th>
+                            <th>Available</th>
+                            <th>Updated</th>
+                        </tr>
+                        </thead>
+                        <tbody id="inventoryBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ORDERS -->
+        <section class="content-section" id="orders">
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>Order Management</h2>
+                    <button class="button" onclick="loadOrders()">Refresh Orders</button>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Customer ID</th>
+                            <th>Product ID</th>
+                            <th>Quantity</th>
+                            <th>Total Amount</th>
+                            <th>Region</th>
+                            <th>Status</th>
+                            <th>Update Status</th>
+                        </tr>
+                        </thead>
+                        <tbody id="ordersBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- SHIPMENTS -->
+        <section class="content-section" id="shipments">
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>Shipment Management</h2>
+                    <button class="button" onclick="loadShipments()">Refresh Shipments</button>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Shipment ID</th>
+                            <th>Order ID</th>
+                            <th>Warehouse ID</th>
+                            <th>Destination</th>
+                            <th>Status</th>
+                            <th>Update Status</th>
+                        </tr>
+                        </thead>
+                        <tbody id="shipmentsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- DEMAND -->
+        <section class="content-section" id="demand">
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>Demand Tracking</h2>
+                    <button class="button" onclick="loadDemand()">Refresh Demand</button>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Event ID</th>
+                            <th>Event Type</th>
+                            <th>Product ID</th>
+                            <th>Search Term</th>
+                            <th>Region</th>
+                            <th>Quantity</th>
+                            <th>Date</th>
+                        </tr>
+                        </thead>
+                        <tbody id="demandBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- MARKET PRICES -->
+        <section class="content-section" id="market">
+
+            <div class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h2>Market Price Monitoring</h2>
+                        <p class="muted">Compare FreshTrack selling prices with mandi market rates.</p>
+                    </div>
+
+                    <button class="button" onclick="syncMarketPrices()">↻ Sync Market Data</button>
+                </div>
+
+                <p class="muted">
+                    Market status indicates data freshness. Price status compares the product's selling price
+                    with its market rate. They are two different indicators.
+                </p>
+
+                <div class="stats">
+                    <div class="stat-card">
+                        <p>Above Market</p>
+                        <strong id="aboveMarketCount">0</strong>
+                    </div>
+                    <div class="stat-card">
+                        <p>At Market</p>
+                        <strong id="atMarketCount">0</strong>
+                    </div>
+                    <div class="stat-card">
+                        <p>Below Market</p>
+                        <strong id="belowMarketCount">0</strong>
+                    </div>
+                    <div class="stat-card">
+                        <p>Unavailable</p>
+                        <strong id="unavailableMarketCount">0</strong>
+                    </div>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Region</th>
+                            <th>Market Rate / kg</th>
+                            <th>Selling Price</th>
+                            <th>Difference</th>
+                            <th>Price Status</th>
+                            <th>Market Status</th>
+                            <th>Market Date</th>
+                        </tr>
+                        </thead>
+                        <tbody id="marketBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2>Market Data Sync History</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Status</th>
+                            <th>Records Fetched</th>
+                            <th>Records Saved</th>
+                            <th>Message</th>
+                            <th>Date</th>
+                        </tr>
+                        </thead>
+                        <tbody id="marketHistoryBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+</div>
+
+<script>
+    const API = {
+        stats: "/api/admin/stats",
+        products: "/api/admin/products",
+        customers: "/api/admin/customers",
+        warehouses: "/api/admin/warehouses",
+        inventory: "/api/admin/inventory",
+        orders: "/api/admin/orders",
+        shipments: "/api/admin/shipments",
+        demand: "/api/admin/demand",
+        marketPrices: "/api/admin/market-price-status",
+        marketSync: "/api/admin/market-sync",
+        marketHistory: "/api/admin/market-sync-history"
+    };
+
+    let currentSection = "overview";
+
+    function toggleSidebar() {
+        document.getElementById("sidebar").classList.toggle("open");
+    }
+
+    function showMessage(message, type = "success") {
+        const box = document.getElementById("message");
+        box.textContent = message;
+        box.className = "notice " + type;
+
+        window.setTimeout(() => {
+            box.className = "notice";
+        }, 4500);
+    }
+
+    function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        })[char]);
+    }
+
+    function money(value) {
+        const number = Number(value);
+        return Number.isFinite(number)
+            ? "₹" + number.toLocaleString("en-IN", {maximumFractionDigits: 2})
+            : "—";
+    }
+
+    function getRows(data) {
+        if (Array.isArray(data)) return data;
+
+        if (data && Array.isArray(data.data)) return data.data;
+        if (data && Array.isArray(data.items)) return data.items;
+        if (data && Array.isArray(data.products)) return data.products;
+        if (data && Array.isArray(data.orders)) return data.orders;
+        if (data && Array.isArray(data.customers)) return data.customers;
+        if (data && Array.isArray(data.warehouses)) return data.warehouses;
+        if (data && Array.isArray(data.inventory)) return data.inventory;
+        if (data && Array.isArray(data.shipments)) return data.shipments;
+        if (data && Array.isArray(data.events)) return data.events;
+        if (data && Array.isArray(data.records)) return data.records;
+        if (data && Array.isArray(data.prices)) return data.prices;
+
+        return [];
+    }
+
+    async function apiRequest(url, options = {}) {
+        const response = await fetch(url, {
+            ...options,
+            headers: {
+                "Content-Type": "application/json",
+                ...(options.headers || {})
+            }
+        });
+
+        const result = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            throw new Error(result.error || result.message || `Request failed (${response.status})`);
+        }
+
+        if (result.success === false) {
+            throw new Error(result.error || result.message || "Request failed");
+        }
+
+        return result;
+    }
+
+    function showSection(section) {
+        currentSection = section;
+
+        document.querySelectorAll(".content-section").forEach(item => {
+            item.classList.toggle("active", item.id === section);
+        });
+
+        document.querySelectorAll(".nav-link[data-section]").forEach(item => {
+            item.classList.toggle("active", item.dataset.section === section);
+        });
+
+        const titles = {
+            overview: "Dashboard Overview",
+            products: "Product Management",
+            customers: "Customer Management",
+            warehouses: "Warehouse Management",
+            inventory: "Inventory Management",
+            orders: "Order Management",
+            shipments: "Shipment Management",
+            demand: "Demand Tracking",
+            market: "Market Price Monitoring"
+        };
+
+        document.getElementById("pageTitle").textContent =
+            titles[section] || "FreshTrack Admin";
+
+        if (window.innerWidth <= 700) {
+            document.getElementById("sidebar").classList.remove("open");
+        }
+
+        refreshCurrentSection();
+    }
+
+    document.querySelectorAll(".nav-link[data-section]").forEach(button => {
+        button.addEventListener("click", () => showSection(button.dataset.section));
+    });
+
+    async function loadStats() {
+        try {
+            const data = await apiRequest(API.stats);
+            const stats = data.stats || data;
+
+            document.getElementById("totalProducts").textContent =
+                stats.total_products ?? stats.products ?? 0;
+
+            document.getElementById("totalCustomers").textContent =
+                stats.total_customers ?? stats.customers ?? 0;
+
+            document.getElementById("totalOrders").textContent =
+                stats.total_orders ?? stats.orders ?? 0;
+
+            document.getElementById("totalWarehouses").textContent =
+                stats.total_warehouses ?? stats.warehouses ?? 0;
+
+            document.getElementById("totalRevenue").textContent =
+                money(stats.total_revenue ?? stats.revenue ?? 0);
+
+            document.getElementById("pendingOrders").textContent =
+                stats.pending_orders ?? 0;
+
+            document.getElementById("totalShipments").textContent =
+                stats.total_shipments ?? stats.shipments ?? 0;
+
+            document.getElementById("totalDemand").textContent =
+                stats.total_demand ?? stats.demand_events ?? 0;
+
+        } catch (error) {
+            showMessage("Unable to load dashboard statistics: " + error.message, "error");
+        }
+    }
+
+    async function loadProducts() {
+        const data = await apiRequest(API.products);
+        const rows = getRows(data);
+
+        document.getElementById("productsBody").innerHTML = rows.map(product => `
+            <tr>
+                <td>${escapeHTML(product.id)}</td>
+                <td>${escapeHTML(product.name)}</td>
+                <td>${escapeHTML(product.category)}</td>
+                <td>${money(product.price)}</td>
+                <td>${escapeHTML(product.unit || "kg")}</td>
+                <td>
+                    <button class="button danger" onclick="deleteProduct(${Number(product.id)})">
+                        Delete
+                    </button>
+                </td>
+            </tr>
+        `).join("") || `<tr><td colspan="6" class="empty">No products found.</td></tr>`;
+    }
+
+    document.getElementById("productForm").addEventListener("submit", async event => {
+        event.preventDefault();
+
+        const form = new FormData(event.target);
+        const payload = Object.fromEntries(form.entries());
+        payload.price = Number(payload.price);
+
+        try {
+            await apiRequest(API.products, {
+                method: "POST",
+                body: JSON.stringify(payload)
+            });
+
+            event.target.reset();
+            showMessage("Product added successfully.");
+            await loadProducts();
+            await loadStats();
+
+        } catch (error) {
+            showMessage("Could not add product: " + error.message, "error");
+        }
+    });
+
+    async function deleteProduct(id) {
+        if (!confirm("Delete this product? This action may affect related records.")) return;
+
+        try {
+            await apiRequest(`${API.products}/${id}`, {method: "DELETE"});
+            showMessage("Product deleted.");
+            await loadProducts();
+            await loadStats();
+
+        } catch (error) {
+            showMessage("Could not delete product: " + error.message, "error");
+        }
+    }
+
+    async function loadCustomers() {
+        const data = await apiRequest(API.customers);
+        const rows = getRows(data);
+
+        document.getElementById("customersBody").innerHTML = rows.map(customer => `
+            <tr>
+                <td>${escapeHTML(customer.id)}</td>
+                <td>${escapeHTML(customer.name)}</td>
+                <td>${escapeHTML(customer.email)}</td>
+                <td>${escapeHTML(customer.phone)}</td>
+                <td>${escapeHTML(customer.region)}</td>
+                <td>${escapeHTML(customer.created_at)}</td>
+            </tr>
+        `).join("") || `<tr><td colspan="6" class="empty">No customers found.</td></tr>`;
+    }
+
+    async function loadWarehouses() {
+        const data = await apiRequest(API.warehouses);
+        const rows = getRows(data);
+
+        document.getElementById("warehousesBody").innerHTML = rows.map(item => `
+            <tr>
+                <td>${escapeHTML(item.id)}</td>
+                <td>${escapeHTML(item.name)}</td>
+                <td>${escapeHTML(item.location)}</td>
+                <td>${escapeHTML(item.latitude)}</td>
+                <td>${escapeHTML(item.longitude)}</td>
+            </tr>
+        `).join("") || `<tr><td colspan="5" class="empty">No warehouses found.</td></tr>`;
+    }
+
+    document.getElementById("warehouseForm").addEventListener("submit", async event => {
+        event.preventDefault();
+
+        const payload = Object.fromEntries(new FormData(event.target).entries());
+
+        payload.latitude = payload.latitude === "" ? null : Number(payload.latitude);
+        payload.longitude = payload.longitude === "" ? null : Number(payload.longitude);
+
+        try {
+            await apiRequest(API.warehouses, {
+                method: "POST",
+                body: JSON.stringify(payload)
+            });
+
+            event.target.reset();
+            showMessage("Warehouse added successfully.");
+            await loadWarehouses();
+            await loadStats();
+
+        } catch (error) {
+            showMessage("Could not add warehouse: " + error.message, "error");
+        }
+    });
+
+    async function loadInventory() {
+        const data = await apiRequest(API.inventory);
+        const rows = getRows(data);
+
+        document.getElementById("inventoryBody").innerHTML = rows.map(item => {
+            const quantity = Number(item.quantity || 0);
+            const reserved = Number(item.reserved_quantity || 0);
+
+            return `
+                <tr>
+                    <td>${escapeHTML(item.id)}</td>
+                    <td>${escapeHTML(item.product_name || item.product_id)}</td>
+                    <td>${escapeHTML(item.warehouse_name || item.warehouse_id)}</td>
+                    <td>${quantity}</td>
+                    <td>${reserved}</td>
+                    <td>${Math.max(0, quantity - reserved)}</td>
+                    <td>${escapeHTML(item.updated_at)}</td>
+                </tr>
+            `;
+        }).join("") || `<tr><td colspan="7" class="empty">No inventory records found.</td></tr>`;
+    }
+
+    async function loadOrders() {
+        const data = await apiRequest(API.orders);
+        const rows = getRows(data);
+
+        document.getElementById("ordersBody").innerHTML = rows.map(order => `
+            <tr>
+                <td>${escapeHTML(order.id)}</td>
+                <td>${escapeHTML(order.user_id)}</td>
+                <td>${escapeHTML(order.product_name || order.product_id)}</td>
+                <td>${escapeHTML(order.quantity)}</td>
+                <td>${money(order.total_amount)}</td>
+                <td>${escapeHTML(order.region)}</td>
+                <td>${statusBadge(order.status)}</td>
+                <td>
+                    <select id="order-status-${Number(order.id)}">
+                        ${["Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"].map(status => `
+                            <option value="${status}" ${String(order.status).toLowerCase() === status.toLowerCase() ? "selected" : ""}>
+                                ${status}
+                            </option>
+                        `).join("")}
+                    </select>
+                    <button class="button" onclick="updateOrder(${Number(order.id)})">Save</button>
+                </td>
+            </tr>
+        `).join("") || `<tr><td colspan="8" class="empty">No orders found.</td></tr>`;
+
+        document.getElementById("recentOrdersBody").innerHTML = rows.slice(0, 5).map(order => `
+            <tr>
+                <td>${escapeHTML(order.id)}</td>
+                <td>${escapeHTML(order.user_name || order.user_id)}</td>
+                <td>${escapeHTML(order.product_name || order.product_id)}</td>
+                <td>${escapeHTML(order.quantity)}</td>
+                <td>${money(order.total_amount)}</td>
+                <td>${statusBadge(order.status)}</td>
+            </tr>
+        `).join("") || `<tr><td colspan="6" class="empty">No recent orders.</td></tr>`;
+    }
+
+    async function updateOrder(id) {
+        const status = document.getElementById(`order-status-${id}`).value;
+
+        try {
+            await apiRequest(`/api/admin/orders/${id}/status`, {
+                method: "POST",
+                body: JSON.stringify({status})
+            });
+
+            showMessage("Order status updated.");
+            await loadOrders();
+
+        } catch (error) {
+            showMessage("Could not update order: " + error.message, "error");
+        }
+    }
+
+    async function loadShipments() {
+        const data = await apiRequest(API.shipments);
+        const rows = getRows(data);
+
+        document.getElementById("shipmentsBody").innerHTML = rows.map(shipment => `
+            <tr>
+                <td>${escapeHTML(shipment.id)}</td>
+                <td>${escapeHTML(shipment.order_id)}</td>
+                <td>${escapeHTML(shipment.warehouse_id)}</td>
+                <td>${escapeHTML(shipment.destination)}</td>
+                <td>${statusBadge(shipment.status)}</td>
+                <td>
+                    <select id="shipment-status-${Number(shipment.id)}">
+                        ${["Pending", "Assigned", "In Transit", "Delivered", "Cancelled"].map(status => `
+                            <option value="${status}" ${String(shipment.status).toLowerCase() === status.toLowerCase() ? "selected" : ""}>
+                                ${status}
+                            </option>
+                        `).join("")}
+                    </select>
+                    <button class="button" onclick="updateShipment(${Number(shipment.id)})">Save</button>
+                </td>
+            </tr>
+        `).join("") || `<tr><td colspan="6" class="empty">No shipments found.</td></tr>`;
+    }
+
+    async function updateShipment(id) {
+        const status = document.getElementById(`shipment-status-${id}`).value;
+
+        try {
+            await apiRequest(`/api/admin/shipments/${id}/status`, {
+                method: "POST",
+                body: JSON.stringify({status})
+            });
+
+            showMessage("Shipment status updated.");
+            await loadShipments();
+
+        } catch (error) {
+            showMessage("Could not update shipment: " + error.message, "error");
+        }
+    }
+
+    async function loadDemand() {
+        const data = await apiRequest(API.demand);
+        const rows = getRows(data);
+
+        document.getElementById("demandBody").innerHTML = rows.map(item => `
+            <tr>
+                <td>${escapeHTML(item.id)}</td>
+                <td>${escapeHTML(item.event_type || item.action)}</td>
+                <td>${escapeHTML(item.product_id)}</td>
+                <td>${escapeHTML(item.term)}</td>
+                <td>${escapeHTML(item.region)}</td>
+                <td>${escapeHTML(item.quantity)}</td>
+                <td>${escapeHTML(item.created_at)}</td>
+            </tr>
+        `).join("") || `<tr><td colspan="7" class="empty">No demand events found.</td></tr>`;
+    }
+
+    function statusBadge(value) {
+        const status = String(value || "Unknown");
+        const lower = status.toLowerCase();
+
+        let style = "info";
+
+        if (["delivered", "confirmed", "completed", "updated", "at market"].includes(lower)) {
+            style = "good";
+        } else if (["pending", "processing", "stale", "in transit"].includes(lower)) {
+            style = "warning";
+        } else if (["cancelled", "failed", "outdated", "above market", "below market"].includes(lower)) {
+            style = "bad";
+        }
+
+        return `<span class="status ${style}">${escapeHTML(status)}</span>`;
+    }
+
+    async function loadMarketPrices() {
+        const data = await apiRequest(API.marketPrices);
+        const rows = getRows(data);
+
+        let above = 0, at = 0, below = 0, unavailable = 0;
+
+        rows.forEach(item => {
+            const status = String(item.price_status || "Unavailable").toLowerCase();
+
+            if (status === "above market") above++;
+            else if (status === "at market") at++;
+            else if (status === "below market") below++;
+            else unavailable++;
+        });
+
+        document.getElementById("aboveMarketCount").textContent = above;
+        document.getElementById("atMarketCount").textContent = at;
+        document.getElementById("belowMarketCount").textContent = below;
+        document.getElementById("unavailableMarketCount").textContent = unavailable;
+
+        document.getElementById("marketBody").innerHTML = rows.map(item => `
+            <tr>
+                <td>${escapeHTML(item.product_name || item.name)}</td>
+                <td>${escapeHTML(item.region)}</td>
+                <td>${money(item.market_rate ?? item.price_per_kg ?? item.market_price)}</td>
+                <td>${money(item.selling_price)}</td>
+                <td>${money(item.difference)}</td>
+                <td>${statusBadge(item.price_status)}</td>
+                <td>${statusBadge(item.market_status || item.status)}</td>
+                <td>${escapeHTML(item.market_date || item.recorded_at || item.arrival_date)}</td>
+            </tr>
+        `).join("") || `<tr><td colspan="8" class="empty">No market price data available.</td></tr>`;
+    }
+
+    async function loadMarketHistory() {
+        const data = await apiRequest(API.marketHistory);
+        const rows = getRows(data);
+
+        document.getElementById("marketHistoryBody").innerHTML = rows.map(item => `
+            <tr>
+                <td>${escapeHTML(item.id)}</td>
+                <td>${statusBadge(item.status)}</td>
+                <td>${escapeHTML(item.records_fetched ?? item.fetched_count)}</td>
+                <td>${escapeHTML(item.records_saved ?? item.saved_count)}</td>
+                <td>${escapeHTML(item.message)}</td>
+                <td>${escapeHTML(item.created_at || item.synced_at)}</td>
+            </tr>
+        `).join("") || `<tr><td colspan="6" class="empty">No sync history available.</td></tr>`;
+    }
+
+    async function syncMarketPrices() {
+        if (!confirm("Start market price synchronization?")) return;
+
+        try {
+            showMessage("Market synchronization started. Please wait.");
+
+            const result = await apiRequest(API.marketSync, {
+                method: "POST",
+                body: JSON.stringify({})
+            });
+
+            showMessage(result.message || "Market price synchronization completed.");
+
+            await loadMarketPrices();
+            await loadMarketHistory();
+
+        } catch (error) {
+            showMessage("Market sync failed: " + error.message, "error");
+        }
+    }
+
+    function filterTable(tableId, searchText) {
+        const table = document.getElementById(tableId);
+        if (!table) return;
+
+        const query = searchText.toLowerCase();
+
+        table.querySelectorAll("tbody tr").forEach(row => {
+            row.style.display = row.textContent.toLowerCase().includes(query) ? "" : "none";
+        });
+    }
+
+    async function refreshCurrentSection() {
+        try {
+            if (currentSection === "overview") {
+                await Promise.all([loadStats(), loadOrders()]);
+            } else if (currentSection === "products") {
+                await loadProducts();
+            } else if (currentSection === "customers") {
+                await loadCustomers();
+            } else if (currentSection === "warehouses") {
+                await loadWarehouses();
+            } else if (currentSection === "inventory") {
+                await loadInventory();
+            } else if (currentSection === "orders") {
+                await loadOrders();
+            } else if (currentSection === "shipments") {
+                await loadShipments();
+            } else if (currentSection === "demand") {
+                await loadDemand();
+            } else if (currentSection === "market") {
+                await Promise.all([loadMarketPrices(), loadMarketHistory()]);
+            }
+        } catch (error) {
+            showMessage("Unable to load this section: " + error.message, "error");
+        }
+    }
+
+    // Initial dashboard load
+    refreshCurrentSection();
+</script>
+
+</body>
+</html>

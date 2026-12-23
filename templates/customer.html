@@ -1,0 +1,665 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>FreshTrack | Customer Dashboard</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+
+    <style>
+        :root {
+            --green: #159957;
+            --dark: #087443;
+            --light: #e9f8ef;
+            --border: #e5eae7;
+            --text: #26352d;
+            --muted: #758078;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #f7faf8;
+            color: var(--text);
+            font-family: Arial, sans-serif;
+        }
+
+        .navbar {
+            background: white;
+            border-bottom: 1px solid var(--border);
+            padding: 17px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .brand {
+            color: var(--dark);
+            font-size: 25px;
+            font-weight: 800;
+            text-decoration: none;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .nav-links a {
+            text-decoration: none;
+            color: var(--text);
+            font-size: 14px;
+        }
+
+        .logout-btn {
+            background: var(--green);
+            color: white !important;
+            padding: 10px 16px;
+            border-radius: 7px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+            padding: 25px 20px;
+        }
+
+        .welcome {
+            background: white;
+            border: 1px solid var(--border);
+            padding: 25px;
+            border-radius: 13px;
+            margin-bottom: 25px;
+        }
+
+        .welcome h1 {
+            margin: 0 0 8px;
+            font-size: 27px;
+        }
+
+        .welcome p {
+            color: var(--muted);
+            margin: 0;
+        }
+
+        .quick-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 17px;
+            margin-bottom: 30px;
+        }
+
+        .stat {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .stat p {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .stat h2 {
+            color: var(--dark);
+            margin-bottom: 0;
+        }
+
+        .section-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin: 30px 0 20px;
+        }
+
+        .section-heading h2 {
+            margin: 0;
+        }
+
+        .cart-open-btn,
+        .add-btn,
+        .checkout-btn {
+            border: none;
+            background: var(--green);
+            color: white;
+            padding: 12px 17px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .cart-open-btn span {
+            background: white;
+            color: var(--dark);
+            padding: 3px 7px;
+            border-radius: 20px;
+            margin-left: 5px;
+        }
+
+        .customer-products {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+            gap: 20px;
+        }
+
+        .product-card {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .product-image {
+            height: 165px;
+            background: var(--light);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 55px;
+            overflow: hidden;
+        }
+
+        .product-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .product-details {
+            padding: 17px;
+        }
+
+        .product-details h3 {
+            margin: 0 0 7px;
+        }
+
+        .product-details p {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .price {
+            color: var(--dark);
+            font-size: 21px;
+            font-weight: bold;
+            margin: 15px 0;
+        }
+
+        .price small {
+            font-size: 12px;
+            color: var(--muted);
+            font-weight: normal;
+        }
+
+        .add-btn {
+            width: 100%;
+        }
+
+        .customer-cart {
+            display: none;
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 13px;
+            padding: 22px;
+            margin-top: 25px;
+        }
+
+        .customer-cart.show {
+            display: block;
+        }
+
+        .cart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .cart-header button {
+            border: 0;
+            background: #f1f5f2;
+            padding: 9px 13px;
+            border-radius: 7px;
+            cursor: pointer;
+        }
+
+        .cart-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            padding: 17px 0;
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+        }
+
+        .cart-item p {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .quantity-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .quantity-controls button {
+            border: none;
+            background: var(--light);
+            color: var(--dark);
+            width: 30px;
+            height: 30px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .remove-btn {
+            border: none;
+            background: #fff0f0;
+            color: #bd3333;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .cart-summary {
+            max-width: 360px;
+            margin: 25px 0 0 auto;
+        }
+
+        .cart-summary div {
+            display: flex;
+            justify-content: space-between;
+            margin: 13px 0;
+        }
+
+        .cart-total {
+            font-size: 20px;
+            color: var(--dark);
+        }
+
+        .checkout-btn {
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        .checkout-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .orders-panel,
+        .profile-panel {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 22px;
+            margin-top: 30px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 550px;
+        }
+
+        th, td {
+            padding: 13px;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+            font-size: 13px;
+        }
+
+        th {
+            color: var(--muted);
+            text-transform: uppercase;
+            font-size: 11px;
+        }
+
+        .status {
+            background: var(--light);
+            color: var(--dark);
+            padding: 5px 9px;
+            border-radius: 20px;
+        }
+
+        .empty {
+            text-align: center;
+            color: var(--muted);
+            padding: 25px;
+        }
+
+        .profile-details {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        .profile-details div {
+            padding: 13px;
+            background: #f7faf8;
+            border-radius: 8px;
+        }
+
+        .profile-details small {
+            color: var(--muted);
+        }
+
+        footer {
+            text-align: center;
+            padding: 25px;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        @media(max-width: 650px) {
+            .navbar {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .nav-links {
+                flex-wrap: wrap;
+            }
+
+            .quick-stats {
+                grid-template-columns: 1fr;
+            }
+
+            .section-heading {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .profile-details {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar">
+
+    <a href="{{ url_for('index') }}" class="brand">
+        FreshTrack
+    </a>
+
+    <div class="nav-links">
+        <a href="#shoppingSection">Shop</a>
+        <a href="#customerCart">My Cart</a>
+        <a href="#ordersSection">My Orders</a>
+        <a href="#profileSection">Profile</a>
+        <a href="{{ url_for('logout') }}" class="logout-btn">
+            Logout
+        </a>
+    </div>
+
+</nav>
+
+<main class="container">
+
+    <!-- WELCOME -->
+    <section class="welcome">
+        <h1>
+            Welcome,
+            {{ user.get('name', user.get('full_name', 'Customer')) if user else 'Customer' }}!
+        </h1>
+
+        <p>
+            Shop fresh fruits and vegetables at transparent prices.
+        </p>
+    </section>
+
+    <!-- QUICK STATS -->
+    <section class="quick-stats">
+
+        <div class="stat">
+            <p>Available Products</p>
+            <h2 id="availableProducts">—</h2>
+        </div>
+
+        <div class="stat">
+            <p>Cart Items</p>
+            <h2 id="customerCartCountStat">0</h2>
+        </div>
+
+        <div class="stat">
+            <p>My Orders</p>
+            <h2 id="customerOrderCount">—</h2>
+        </div>
+
+    </section>
+
+    <!-- SHOPPING -->
+    <section id="shoppingSection">
+
+        <div class="section-heading">
+            <div>
+                <h2>Fresh Market</h2>
+                <p>Fresh produce at competitive market prices.</p>
+            </div>
+
+            <button class="cart-open-btn" onclick="toggleCustomerCart()">
+                🛒 My Cart
+                <span id="customerCartCount">0</span>
+            </button>
+        </div>
+
+        <div id="customerProducts" class="customer-products">
+            <p class="empty">Loading products...</p>
+        </div>
+
+    </section>
+
+    <!-- CART -->
+    <section id="customerCart" class="customer-cart">
+
+        <div class="cart-header">
+            <h2>My Shopping Cart</h2>
+            <button onclick="toggleCustomerCart()">Close ✕</button>
+        </div>
+
+        <div id="customerCartItems">
+            <p class="empty">Your cart is empty.</p>
+        </div>
+
+        <div class="cart-summary">
+
+            <div>
+                <span>Subtotal</span>
+                <strong id="customerSubtotal">₹0.00</strong>
+            </div>
+
+            <div>
+                <span>Delivery Charge</span>
+                <strong id="customerDelivery">₹0.00</strong>
+            </div>
+
+            <hr>
+
+            <div class="cart-total">
+                <span>Total Amount</span>
+                <strong id="customerTotal">₹0.00</strong>
+            </div>
+
+            <button
+                class="checkout-btn"
+                id="customerCheckout"
+                type="button"
+                onclick="customerCheckout()">
+                Place Order
+            </button>
+
+        </div>
+
+    </section>
+
+    <!-- ORDERS -->
+    <section id="ordersSection" class="orders-panel">
+
+        <h2>My Orders</h2>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Order ID</th>
+                        <th>Date</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody id="customerOrders">
+                    <tr>
+                        <td colspan="4" class="empty">
+                            Loading orders...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </section>
+
+    <!-- PROFILE -->
+    <section id="profileSection" class="profile-panel">
+
+        <h2>My Profile</h2>
+
+        <div class="profile-details">
+
+            <div>
+                <small>Full Name</small>
+                <p>
+                    {{ user.get('name', user.get('full_name', 'Customer')) if user else 'Customer' }}
+                </p>
+            </div>
+
+            <div>
+                <small>Email Address</small>
+                <p>{{ user.get('email', '') if user else '' }}</p>
+            </div>
+
+            <div>
+                <small>Mobile Number</small>
+                <p>{{ user.get('phone', '') if user else '' }}</p>
+            </div>
+
+            <div>
+                <small>Region / City</small>
+                <p>{{ user.get('region', '') if user else '' }}</p>
+            </div>
+
+        </div>
+
+    </section>
+
+</main>
+
+<footer>
+    © 2026 FreshTrack. Fresh Produce Supply Chain Platform.
+</footer>
+
+<!-- CUSTOMER CART SCRIPT -->
+<script src="{{ url_for('static', filename='customer-cart.js') }}"></script>
+
+<script>
+    // Load customer order history.
+    async function loadCustomerOrders() {
+        const tbody = document.getElementById("customerOrders");
+
+        try {
+            const response = await fetch("/api/my-orders", {
+                credentials: "same-origin"
+            });
+
+            if (response.redirected) {
+                window.location.href = response.url;
+                return;
+            }
+
+            const result = await response.json();
+
+            if (!response.ok || result.success === false) {
+                throw new Error(result.message || "Could not load orders.");
+            }
+
+            const orders = Array.isArray(result)
+                ? result
+                : result.orders || result.data || [];
+
+            document.getElementById("customerOrderCount").textContent =
+                orders.length;
+
+            if (!orders.length) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="empty">
+                            You have not placed any orders yet.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = orders.map(order => `
+                <tr>
+                    <td>#${Number(order.id ?? order.order_id)}</td>
+                    <td>${safeCustomerText(order.created_at || order.date || "—")}</td>
+                    <td>₹${Number(order.total_amount || order.total || 0).toFixed(2)}</td>
+                    <td>
+                        <span class="status">
+                            ${safeCustomerText(order.status || "Pending")}
+                        </span>
+                    </td>
+                </tr>
+            `).join("");
+
+        } catch (error) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="4" class="empty">
+                        ${safeCustomerText(error.message)}
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    function safeCustomerText(value) {
+        return String(value ?? "").replace(/[&<>"']/g, char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        })[char]);
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        loadCustomerOrders();
+    });
+</script>
+
+</body>
+</html>

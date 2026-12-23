@@ -1,0 +1,352 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Create Account | FreshTrack</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+
+    <style>
+        .register-page {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 40px 15px;
+            background: #ffffff;
+        }
+
+        .register-card {
+            width: 100%;
+            max-width: 520px;
+            padding: 38px;
+            background: #ffffff;
+            border: 1px solid #e3e9e5;
+            border-radius: 18px;
+            box-shadow: 0 12px 35px rgba(20, 50, 30, 0.08);
+        }
+
+        .register-logo {
+            text-align: center;
+            font-size: 28px;
+            font-weight: 800;
+            color: #198754;
+            margin-bottom: 22px;
+        }
+
+        .register-card h1 {
+            text-align: center;
+            font-size: 28px;
+            color: #193c29;
+            margin-bottom: 8px;
+        }
+
+        .register-subtitle {
+            text-align: center;
+            color: #65716a;
+            margin-bottom: 28px;
+        }
+
+        .register-card .form-group {
+            margin-bottom: 18px;
+        }
+
+        .register-card label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 7px;
+            color: #34443a;
+        }
+
+        .register-card input {
+            width: 100%;
+            padding: 13px 14px;
+            border: 1px solid #e3e9e5;
+            border-radius: 8px;
+            outline: none;
+            background: #ffffff;
+            color: #202b25;
+        }
+
+        .register-card input:focus {
+            border-color: #198754;
+            box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.12);
+        }
+
+        .inline-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .otp-btn {
+            padding: 12px 14px;
+            border: none;
+            border-radius: 8px;
+            background: #198754;
+            color: #ffffff;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .otp-btn:disabled {
+            background: #8aa899;
+            cursor: not-allowed;
+        }
+
+        .otp-status {
+            margin-top: 6px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .otp-status.ok {
+            color: #198754;
+        }
+
+        .otp-status.err {
+            color: #c62828;
+        }
+
+        .password-wrapper {
+            position: relative;
+        }
+
+        .password-wrapper input {
+            padding-right: 65px;
+        }
+
+        .show-password {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: none;
+            background: transparent;
+            color: #198754;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .register-card .btn {
+            width: 100%;
+            margin-top: 8px;
+            padding: 14px;
+        }
+
+        .register-footer {
+            text-align: center;
+            margin-top: 22px;
+            color: #65716a;
+            font-size: 14px;
+        }
+
+        .register-footer a,
+        .back-home {
+            color: #198754;
+            font-weight: 700;
+        }
+
+        .back-home {
+            display: block;
+            text-align: center;
+            margin-top: 15px;
+        }
+
+        @media(max-width: 480px) {
+            .register-card {
+                padding: 25px 20px;
+            }
+            .inline-row {
+                flex-direction: column;
+                align-items: stretch;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="register-page">
+
+    <div class="register-card">
+
+        <div class="register-logo">
+            🌿 FreshTrack
+        </div>
+
+        <h1>Create Account</h1>
+
+        <p class="register-subtitle">
+            Join FreshTrack today.
+        </p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash-message {{ category }}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <form id="registerForm" action="{{ url_for('register') }}" method="POST">
+
+            <div class="form-group">
+                <label for="name">Full Name</label>
+                <input type="text" id="name" name="name" placeholder="Enter your full name" required autocomplete="name">
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email Address</label>
+                <input type="email" id="email" name="email" placeholder="Enter your email" required autocomplete="email">
+            </div>
+
+            <div class="form-group">
+                <label for="phone">Mobile Number (with +91)</label>
+                <div class="inline-row">
+                    <input type="tel" id="phone" name="phone" placeholder="+919876543210" required autocomplete="tel">
+                    <button type="button" class="otp-btn" id="sendOtpBtn">Send OTP</button>
+                </div>
+                <div id="otpStatus" class="otp-status"></div>
+            </div>
+
+            <div class="form-group" id="otpBox" style="display: none;">
+                <label for="otpInput">Enter OTP</label>
+                <div class="inline-row">
+                    <input type="text" id="otpInput" maxlength="6" placeholder="6-digit OTP">
+                    <button type="button" class="otp-btn" id="verifyOtpBtn">Verify</button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="region">Region / City</label>
+                <input type="text" id="region" name="region" placeholder="Enter your city or region">
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <div class="password-wrapper">
+                    <input type="password" id="password" name="password" placeholder="Create a password" minlength="8" required autocomplete="new-password">
+                    <button type="button" class="show-password" id="togglePassword">Show</button>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" id="submitBtn" disabled>
+                Create Account
+            </button>
+
+        </form>
+
+        <div class="register-footer">
+            Already registered?
+            <a href="{{ url_for('login') }}">Login</a>
+        </div>
+
+        <a href="{{ url_for('index') }}" class="back-home">
+            ← Back to Home
+        </a>
+
+    </div>
+
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const password = document.getElementById("password");
+    const toggle = document.getElementById("togglePassword");
+    const phoneInput = document.getElementById("phone");
+    const sendOtpBtn = document.getElementById("sendOtpBtn");
+    const verifyOtpBtn = document.getElementById("verifyOtpBtn");
+    const otpBox = document.getElementById("otpBox");
+    const otpInput = document.getElementById("otpInput");
+    const otpStatus = document.getElementById("otpStatus");
+    const submitBtn = document.getElementById("submitBtn");
+
+    toggle.addEventListener("click", function () {
+        if (password.type === "password") {
+            password.type = "text";
+            toggle.textContent = "Hide";
+        } else {
+            password.type = "password";
+            toggle.textContent = "Show";
+        }
+    });
+
+    function setStatus(msg, isOk) {
+        otpStatus.textContent = msg;
+        otpStatus.className = "otp-status " + (isOk ? "ok" : "err");
+    }
+
+    sendOtpBtn.addEventListener("click", async function () {
+        const phone = phoneInput.value.trim();
+        if (!phone.startsWith("+")) {
+            setStatus("Please enter phone with country code (e.g. +919876543210).", false);
+            return;
+        }
+
+        sendOtpBtn.disabled = true;
+        setStatus("Sending OTP...", true);
+
+        try {
+            const res = await fetch("/send-otp", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ phone })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                setStatus(data.error || "Failed to send OTP.", false);
+                sendOtpBtn.disabled = false;
+                return;
+            }
+            otpBox.style.display = "block";
+            setStatus("OTP sent. Check terminal if in dev mode.", true);
+        } catch (err) {
+            setStatus("Network error while sending OTP.", false);
+        } finally {
+            sendOtpBtn.disabled = false;
+        }
+    });
+
+    verifyOtpBtn.addEventListener("click", async function () {
+        const phone = phoneInput.value.trim();
+        const otp = otpInput.value.trim();
+        if (!otp) {
+            setStatus("Enter the 6-digit OTP.", false);
+            return;
+        }
+
+        verifyOtpBtn.disabled = true;
+        try {
+            const res = await fetch("/verify-otp", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ phone, otp })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                setStatus(data.error || "Invalid OTP.", false);
+                verifyOtpBtn.disabled = false;
+                return;
+            }
+            setStatus("Phone verified! You can create your account.", true);
+            phoneInput.readOnly = true;
+            submitBtn.disabled = false;
+        } catch (err) {
+            setStatus("Network error while verifying OTP.", false);
+            verifyOtpBtn.disabled = false;
+        }
+    });
+});
+</script>
+
+</body>
+</html>

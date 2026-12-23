@@ -1,0 +1,1455 @@
+
+import os
+import sqlite3
+import logging
+import secrets
+from pathlib import Path
+from datetime import datetime
+from functools import wraps
+
+from flask import (
+    Flask, request, jsonify, session,
+    render_template, redirect, url_for
+)
+from werkzeug.security import (
+    generate_password_hash,
+    check_password_hash
+)
+from werkzeug.utils import secure_filename
+
+# ==========================================================
+# FRESHTRACK CONFIGURATION
+# ==========================================================
+
+BASE_DIR = Path(__file__).resolve().parent
+DATABASE = BASE_DIR / "freshtrack.db"
+UPLOAD_FOLDER = BASE_DIR / "static" / "uploads"
+
+UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
+
+app = Flask(__name__)
+
+app.secret_key = os.getenv(
+    "SECRET_KEY",
+    "replace-this-with-a-long-random-secret"
+)
+
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
+app.config["UPLOAD_FOLDER"] = str(UPLOAD_FOLDER)
+
+ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(message)s"
+)
+
+logger = logging.getLogger("FreshTrack")
+
+
+# ==========================================================
+# DATABASE CONNECTION
+# ==========================================================
+
+def get_db():
+    con = sqlite3.connect(str(DATABASE))
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys = ON")
+    con.execute("PRAGMA busy_timeout = 10000")
+    return con
+
+
+def query_all(sql, params=()):
+    con = get_db()
+    try:
+        return [
+            dict(row)
+            for row in con.execute(sql, params).fetchall()
+        ]
+    finally:
+        con.close()
+
+
+def query_one(sql, params=()):
+    con = get_db()
+    try:
+        row = con.execute(sql, params).fetchone()
+        return dict(row) if row else None
+    finally:
+        con.close()
+
+
+def execute(sql, params=()):
+    con = get_db()
+    try:
+        cursor = con.execute(sql, params)
+        con.commit()
+        return cursor.lastrowid
+    finally:
+        con.close()
+
+
+# ==========================================================
+# DATABASE INITIALIZATION
+# ==========================================================
+
+def initialize_database():
+    con = get_db()
+
+    try:
+        con.executescript("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT UNIQUE NOT NULL,
+            password TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'buyer',
+            phone TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS products (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            farmer_id INTEGER,
+            name TEXT NOT NULL,
+            category TEXT,
+            unit TEXT DEFAULT 'kg',
+            price REAL DEFAULT 0,
+            farmer_price REAL DEFAULT 0,
+            customer_price REAL DEFAULT 0,
+            mandi_price REAL DEFAULT 0,
+            image TEXT,
+            description TEXT,
+            stock REAL DEFAULT 0,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(farmer_id) REFERENCES users(id)
+        );
+
+        CREATE TABLE IF NOT EXISTS cart (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            buyer_id INTEGER NOT NULL,
+            product_id INTEGER NOT NULL,
+            quantity REAL NOT NULL DEFAULT 1,
+            UNIQUE(buyer_id, product_id),
+            FOREIGN KEY(buyer_id) REFERENCES users(id),
+            FOREIGN KEY(product_id) REFERENCES products(id)
+        );
+
+        CREATE TABLE IF NOT EXISTS orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            buyer_id INTEGER NOT NULL,
+            total_amount REAL NOT NULL,
+            status TEXT DEFAULT 'Pending',
+            delivery_name TEXT,
+            phone TEXT,
+            state TEXT,
+            district TEXT,
+            mandal TEXT,
+            village TEXT,
+            pincode TEXT,
+            full_address TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(buyer_id) REFERENCES users(id)
+        );
+
+        CREATE TABLE IF NOT EXISTS order_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id INTEGER NOT NULL,
+            product_id INTEGER NOT NULL,
+            product_name TEXT,
+            quantity REAL NOT NULL,
+            price REAL NOT NULL,
+            subtotal REAL NOT NULL,
+            FOREIGN KEY(order_id) REFERENCES orders(id)
+        );
+
+        CREATE TABLE IF NOT EXISTS warehouses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            location TEXT,
+            latitude REAL,
+            longitude REAL
+        );
+
+        CREATE TABLE IF NOT EXISTS shipments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id INTEGER,
+            warehouse_id INTEGER,
+            status TEXT DEFAULT 'Pending',
+            tracking_number TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS market_prices (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id INTEGER,
+            region TEXT,
+            price REAL,
+            recorded_at TEXT,
+            state TEXT,
+            district TEXT,
+            market TEXT,
+            commodity TEXT,
+            variety TEXT,
+            arrival_date TEXT,
+            price_per_kg REAL,
+            source TEXT,
+            unit TEXT,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS market_rate_details (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id INTEGER,
+            commodity TEXT,
+            state TEXT,
+            district TEXT,
+            market TEXT,
+            min_price REAL,
+            max_price REAL,
+            modal_price REAL,
+            price_per_kg REAL,
+            arrival_date TEXT,
+            source TEXT,
+            fetched_at TEXT,
+            variety TEXT,
+            recorded_at TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS market_rate_sync (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            status TEXT,
+            records_fetched INTEGER DEFAULT 0,
+            records_saved INTEGER DEFAULT 0,
+            message TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS password_resets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT,
+            token TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        """)
+
+        migrations = {
+            "users": {
+                "phone": "TEXT"
+            },
+            "products": {
+                "farmer_id": "INTEGER",
+                "farmer_price": "REAL DEFAULT 0",
+                "customer_price": "REAL DEFAULT 0",
+                "mandi_price": "REAL DEFAULT 0",
+                "stock": "REAL DEFAULT 0"
+            }
+        }
+
+        for table, columns in migrations.items():
+            existing = {
+                row["name"]
+                for row in con.execute(
+                    f'PRAGMA table_info("{table}")'
+                ).fetchall()
+            }
+
+            for column, definition in columns.items():
+                if column not in existing:
+                    con.execute(
+                        f'ALTER TABLE "{table}" '
+                        f'ADD COLUMN "{column}" {definition}'
+                    )
+
+        con.commit()
+        logger.info("FreshTrack database initialized successfully.")
+
+    finally:
+        con.close()
+
+
+initialize_database()
+
+
+# ==========================================================
+# COMMON HELPERS
+# ==========================================================
+
+def error_response(message, status=400):
+    return jsonify({
+        "success": False,
+        "message": message
+    }), status
+
+
+def current_user():
+    user_id = session.get("user_id")
+
+    if not user_id:
+        return None
+
+    return query_one(
+        """
+        SELECT id, name, email, role, phone
+        FROM users
+        WHERE id=?
+        """,
+        (user_id,)
+    )
+
+
+def login_required(function):
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        if not session.get("user_id"):
+            return error_response("Please login first.", 401)
+
+        return function(*args, **kwargs)
+
+    return wrapper
+
+
+def role_required(*roles):
+    def decorator(function):
+        @wraps(function)
+        def wrapper(*args, **kwargs):
+            user = current_user()
+
+            if not user:
+                return error_response("Please login first.", 401)
+
+            if user["role"] not in roles:
+                return error_response("Access denied.", 403)
+
+            return function(*args, **kwargs)
+
+        return wrapper
+
+    return decorator
+
+
+def admin_required(function):
+    return role_required("admin")(function)
+
+
+def farmer_required(function):
+    return role_required("farmer")(function)
+
+
+def buyer_required(function):
+    return role_required("buyer")(function)
+
+
+def allowed_file(filename):
+    return (
+        "." in filename
+        and filename.rsplit(".", 1)[1].lower()
+        in ALLOWED_EXTENSIONS
+    )
+
+
+def save_image(file):
+    if not file or not file.filename:
+        return None
+
+    if not allowed_file(file.filename):
+        raise ValueError("Invalid image format.")
+
+    filename = secure_filename(file.filename)
+    unique_name = secrets.token_hex(8) + "_" + filename
+
+    file.save(UPLOAD_FOLDER / unique_name)
+
+    return "uploads/" + unique_name
+
+
+def read_request_data():
+    return request.get_json(silent=True) or request.form
+
+
+# ==========================================================
+# HOME AND DASHBOARD PAGES
+# ==========================================================
+
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+
+@app.route("/login")
+def login_page():
+    return render_template("login.html")
+
+
+@app.route("/admin")
+@app.route("/admin/dashboard")
+@admin_required
+def admin_dashboard():
+    return render_template("admin.html")
+
+
+@app.route("/farmer/dashboard")
+@farmer_required
+def farmer_dashboard():
+    return render_template("farmer.html")
+
+
+@app.route("/buyer/dashboard")
+@buyer_required
+def buyer_dashboard():
+    return render_template("buyer.html")
+
+
+@app.route("/api/health")
+def health():
+    return jsonify({
+        "success": True,
+        "application": "FreshTrack",
+        "database": "connected",
+        "timestamp": datetime.now().isoformat()
+    })
+
+
+# ==========================================================
+# AUTHENTICATION - REGISTER
+# ==========================================================
+
+@app.route("/api/register", methods=["POST"])
+def register():
+    data = read_request_data()
+
+    name = str(data.get("name", "")).strip()
+    email = str(data.get("email", "")).strip().lower()
+    password = str(data.get("password", ""))
+    phone = str(data.get("phone", "")).strip()
+    role = str(data.get("role", "buyer")).lower().strip()
+
+    if not name or not email or len(password) < 8:
+        return error_response(
+            "Enter your name, email and a password of at least 8 characters."
+        )
+
+    if role not in ("buyer", "farmer"):
+        return error_response("Invalid registration role.")
+
+    try:
+        user_id = execute(
+            """
+            INSERT INTO users
+            (name, email, password, role, phone)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                name,
+                email,
+                generate_password_hash(password),
+                role,
+                phone
+            )
+        )
+
+        return jsonify({
+            "success": True,
+            "message": "Registration successful.",
+            "user_id": user_id
+        }), 201
+
+    except sqlite3.IntegrityError:
+        return error_response("Email already registered.", 409)
+
+
+# ==========================================================
+# AUTHENTICATION - LOGIN
+# ==========================================================
+
+@app.route("/api/login", methods=["POST"])
+def api_login():
+    data = read_request_data()
+
+    email = str(data.get("email", "")).strip().lower()
+    password = str(data.get("password", ""))
+
+    user = query_one(
+        "SELECT * FROM users WHERE email=?",
+        (email,)
+    )
+
+    if not user or not check_password_hash(
+        user["password"], password
+    ):
+        return error_response("Invalid email or password.", 401)
+
+    session.clear()
+    session["user_id"] = user["id"]
+    session["role"] = user["role"]
+
+    return jsonify({
+        "success": True,
+        "message": "Login successful.",
+        "user": {
+            "id": user["id"],
+            "name": user["name"],
+            "email": user["email"],
+            "role": user["role"]
+        }
+    })
+
+
+# ==========================================================
+# AUTHENTICATION - LOGOUT
+# ==========================================================
+
+@app.route("/api/logout", methods=["POST"])
+def logout():
+    session.clear()
+
+    return jsonify({
+        "success": True,
+        "message": "Logout successful."
+    })
+
+
+# ==========================================================
+# CURRENT USER
+# ==========================================================
+
+@app.route("/api/me")
+@login_required
+def me():
+    return jsonify({
+        "success": True,
+        "user": current_user()
+    })
+
+# ==========================================================
+# PUBLIC PRODUCT API
+# ==========================================================
+
+@app.route("/api/products", methods=["GET"])
+def get_products():
+    try:
+        rows = query_all("""
+            SELECT
+                p.*,
+                u.name AS farmer_name
+            FROM products p
+            LEFT JOIN users u ON u.id = p.farmer_id
+            ORDER BY p.id DESC
+        """)
+
+        return jsonify({
+            "success": True,
+            "count": len(rows),
+            "products": rows
+        })
+
+    except Exception:
+        logger.exception("Unable to load products.")
+        return error_response("Unable to load products.", 500)
+
+
+@app.route("/api/products/<int:product_id>", methods=["GET"])
+def get_product(product_id):
+    product = query_one("""
+        SELECT p.*, u.name AS farmer_name
+        FROM products p
+        LEFT JOIN users u ON u.id = p.farmer_id
+        WHERE p.id=?
+    """, (product_id,))
+
+    if not product:
+        return error_response("Product not found.", 404)
+
+    return jsonify({
+        "success": True,
+        "product": product
+    })
+
+
+# ==========================================================
+# FARMER PRODUCT MANAGEMENT
+# ==========================================================
+
+@app.route("/api/farmer/products", methods=["GET", "POST"])
+@farmer_required
+def farmer_products():
+    user = current_user()
+
+    if request.method == "GET":
+        rows = query_all("""
+            SELECT *
+            FROM products
+            WHERE farmer_id=?
+            ORDER BY id DESC
+        """, (user["id"],))
+
+        return jsonify({
+            "success": True,
+            "products": rows
+        })
+
+    data = read_request_data()
+
+    name = str(data.get("name", "")).strip()
+    category = str(data.get("category", "")).strip()
+    unit = str(data.get("unit", "kg")).strip()
+
+    if not name:
+        return error_response("Product name is required.")
+
+    try:
+        price = float(data.get("farmer_price", data.get("price", 0)))
+        stock = float(data.get("stock", 0))
+
+        if price < 0 or stock < 0:
+            return error_response("Price and stock cannot be negative.")
+
+        image = save_image(request.files.get("image"))
+
+        product_id = execute("""
+            INSERT INTO products (
+                farmer_id,
+                name,
+                category,
+                unit,
+                price,
+                farmer_price,
+                customer_price,
+                mandi_price,
+                image,
+                description,
+                stock
+            )
+            VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?)
+        """, (
+            user["id"],
+            name,
+            category,
+            unit,
+            price,
+            price,
+            image,
+            data.get("description", ""),
+            stock
+        ))
+
+        return jsonify({
+            "success": True,
+            "message": "Product added successfully.",
+            "product_id": product_id
+        }), 201
+
+    except (ValueError, TypeError) as error:
+        return error_response(str(error))
+
+
+@app.route(
+    "/api/farmer/products/<int:product_id>",
+    methods=["PUT", "POST", "DELETE"]
+)
+@farmer_required
+def update_farmer_product(product_id):
+    user = current_user()
+
+    product = query_one("""
+        SELECT *
+        FROM products
+        WHERE id=? AND farmer_id=?
+    """, (product_id, user["id"]))
+
+    if not product:
+        return error_response("Product not found.", 404)
+
+    if request.method == "DELETE":
+        execute("""
+            DELETE FROM products
+            WHERE id=? AND farmer_id=?
+        """, (product_id, user["id"]))
+
+        return jsonify({
+            "success": True,
+            "message": "Product deleted."
+        })
+
+    data = read_request_data()
+
+    try:
+        name = str(data.get("name", product["name"])).strip()
+        category = data.get("category", product["category"])
+        unit = data.get("unit", product["unit"])
+
+        price = float(
+            data.get("farmer_price", product["farmer_price"] or 0)
+        )
+
+        stock = float(
+            data.get("stock", product["stock"] or 0)
+        )
+
+        if not name or price < 0 or stock < 0:
+            return error_response("Invalid product information.")
+
+        image = save_image(request.files.get("image"))
+
+        execute("""
+            UPDATE products
+            SET name=?,
+                category=?,
+                unit=?,
+                price=?,
+                farmer_price=?,
+                stock=?,
+                description=?,
+                image=COALESCE(?, image)
+            WHERE id=? AND farmer_id=?
+        """, (
+            name,
+            category,
+            unit,
+            price,
+            price,
+            stock,
+            data.get("description", product["description"]),
+            image,
+            product_id,
+            user["id"]
+        ))
+
+        return jsonify({
+            "success": True,
+            "message": "Product updated successfully."
+        })
+
+    except (ValueError, TypeError) as error:
+        return error_response(str(error))
+
+
+# ==========================================================
+# FARMER DASHBOARD STATISTICS
+# ==========================================================
+
+@app.route("/api/farmer/stats")
+@farmer_required
+def farmer_stats():
+    user = current_user()
+
+    products = query_one("""
+        SELECT COUNT(*) AS total
+        FROM products
+        WHERE farmer_id=?
+    """, (user["id"],))
+
+    stock = query_one("""
+        SELECT COALESCE(SUM(stock), 0) AS total
+        FROM products
+        WHERE farmer_id=?
+    """, (user["id"],))
+
+    return jsonify({
+        "success": True,
+        "stats": {
+            "products": products["total"],
+            "stock": stock["total"]
+        }
+    })
+
+
+# ==========================================================
+# ADMIN PRODUCT MANAGEMENT
+# ==========================================================
+
+@app.route("/api/admin/products", methods=["GET", "POST"])
+@admin_required
+def admin_products():
+    if request.method == "GET":
+        rows = query_all("""
+            SELECT
+                p.*,
+                u.name AS farmer_name
+            FROM products p
+            LEFT JOIN users u ON u.id=p.farmer_id
+            ORDER BY p.id DESC
+        """)
+
+        return jsonify({
+            "success": True,
+            "products": rows
+        })
+
+    data = read_request_data()
+
+    name = str(data.get("name", "")).strip()
+
+    if not name:
+        return error_response("Product name is required.")
+
+    try:
+        farmer_price = float(data.get("farmer_price", 0))
+        customer_price = float(data.get("customer_price", 0))
+        mandi_price = float(data.get("mandi_price", 0))
+        stock = float(data.get("stock", 0))
+
+        if min(
+            farmer_price,
+            customer_price,
+            mandi_price,
+            stock
+        ) < 0:
+            return error_response("Prices and stock cannot be negative.")
+
+        image = save_image(request.files.get("image"))
+
+        product_id = execute("""
+            INSERT INTO products (
+                name,
+                category,
+                unit,
+                price,
+                farmer_price,
+                customer_price,
+                mandi_price,
+                image,
+                description,
+                stock
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            name,
+            data.get("category", ""),
+            data.get("unit", "kg"),
+            customer_price,
+            farmer_price,
+            customer_price,
+            mandi_price,
+            image,
+            data.get("description", ""),
+            stock
+        ))
+
+        return jsonify({
+            "success": True,
+            "message": "Admin product created.",
+            "product_id": product_id
+        }), 201
+
+    except (ValueError, TypeError) as error:
+        return error_response(str(error))
+
+
+@app.route(
+    "/api/admin/products/<int:product_id>",
+    methods=["PUT", "POST", "DELETE"]
+)
+@admin_required
+def update_admin_product(product_id):
+    product = query_one(
+        "SELECT * FROM products WHERE id=?",
+        (product_id,)
+    )
+
+    if not product:
+        return error_response("Product not found.", 404)
+
+    if request.method == "DELETE":
+        execute(
+            "DELETE FROM products WHERE id=?",
+            (product_id,)
+        )
+
+        return jsonify({
+            "success": True,
+            "message": "Product deleted."
+        })
+
+    data = read_request_data()
+
+    try:
+        farmer_price = float(
+            data.get("farmer_price", product["farmer_price"] or 0)
+        )
+
+        customer_price = float(
+            data.get("customer_price", product["customer_price"] or 0)
+        )
+
+        mandi_price = float(
+            data.get("mandi_price", product["mandi_price"] or 0)
+        )
+
+        stock = float(
+            data.get("stock", product["stock"] or 0)
+        )
+
+        if min(
+            farmer_price,
+            customer_price,
+            mandi_price,
+            stock
+        ) < 0:
+            return error_response("Invalid price or stock.")
+
+        image = save_image(request.files.get("image"))
+
+        execute("""
+            UPDATE products
+            SET name=?,
+                category=?,
+                unit=?,
+                price=?,
+                farmer_price=?,
+                customer_price=?,
+                mandi_price=?,
+                stock=?,
+                description=?,
+                image=COALESCE(?, image)
+            WHERE id=?
+        """, (
+            data.get("name", product["name"]),
+            data.get("category", product["category"]),
+            data.get("unit", product["unit"]),
+            customer_price,
+            farmer_price,
+            customer_price,
+            mandi_price,
+            stock,
+            data.get("description", product["description"]),
+            image,
+            product_id
+        ))
+
+        return jsonify({
+            "success": True,
+            "message": "Product updated successfully."
+        })
+
+    except (ValueError, TypeError) as error:
+        return error_response(str(error))
+
+
+# ==========================================================
+# ADMIN CUSTOMER MANAGEMENT
+# ==========================================================
+
+@app.route("/api/admin/customers")
+@admin_required
+def admin_customers():
+    rows = query_all("""
+        SELECT id, name, email, phone, role, created_at
+        FROM users
+        ORDER BY id DESC
+    """)
+
+    return jsonify({
+        "success": True,
+        "customers": rows
+    })
+
+
+# ==========================================================
+# ADMIN FARMER MANAGEMENT
+# ==========================================================
+
+@app.route("/api/admin/farmers")
+@admin_required
+def admin_farmers():
+    rows = query_all("""
+        SELECT id, name, email, phone, created_at
+        FROM users
+        WHERE role='farmer'
+        ORDER BY id DESC
+    """)
+
+    return jsonify({
+        "success": True,
+        "farmers": rows
+    })
+
+# ==========================================================
+# PUBLIC PRODUCT API
+# ==========================================================
+
+
+    try:
+        rows = query_all("""
+            SELECT
+                p.*,
+                u.name AS farmer_name
+            FROM products p
+            LEFT JOIN users u ON u.id = p.farmer_id
+            ORDER BY p.id DESC
+        """)
+
+        return jsonify({
+            "success": True,
+            "count": len(rows),
+            "products": rows
+        })
+
+    except Exception:
+        logger.exception("Unable to load products.")
+        return error_response("Unable to load products.", 500)
+
+
+#@app.route("/api/products/<int:product_id>", methods=["GET"])
+#def get_product(product_id):
+    product = query_one("""
+        SELECT p.*, u.name AS farmer_name
+        FROM products p
+        LEFT JOIN users u ON u.id = p.farmer_id
+        WHERE p.id=?
+    """, (product_id,))
+
+    if not product:
+        return error_response("Product not found.", 404)
+
+    return jsonify({
+        "success": True,
+        "product": product
+    })
+
+
+# ==========================================================
+# FARMER PRODUCT MANAGEMENT
+# ==========================================================
+
+@app.route("/api/farmer/products", methods=["GET", "POST"])
+@farmer_required
+# ==========================================================
+# MARKET PRICE API STATUS
+# ==========================================================
+
+@app.route("/api/admin/market-price-status", methods=["GET"])
+@admin_required
+def market_price_status():
+    try:
+        from services.market_api_service import get_latest_market_prices
+
+        prices = get_latest_market_prices()
+
+        if prices is None:
+            prices = []
+
+        return jsonify({
+            "success": True,
+            "count": len(prices),
+            "data": prices
+        })
+
+    except Exception:
+        logger.exception("Unable to retrieve market prices.")
+
+        return jsonify({
+            "success": False,
+            "message": "Unable to retrieve market prices.",
+            "data": []
+        }), 500
+
+
+# ==========================================================
+# MARKET PRICE HISTORY
+# ==========================================================
+
+@app.route("/api/admin/market-price-history")
+@admin_required
+def market_price_history():
+    try:
+        limit = request.args.get("limit", 100, type=int)
+        limit = max(1, min(limit, 500))
+
+        rows = query_all("""
+            SELECT *
+            FROM market_rate_details
+            ORDER BY id DESC
+            LIMIT ?
+        """, (limit,))
+
+        return jsonify({
+            "success": True,
+            "count": len(rows),
+            "data": rows
+        })
+
+    except Exception:
+        logger.exception("Market price history error.")
+        return error_response(
+            "Unable to load market price history.",
+            500
+        )
+
+
+# ==========================================================
+# MARKET PRICE SYNCHRONIZATION
+# ==========================================================
+
+@app.route("/api/admin/market-sync", methods=["POST"])
+@admin_required
+def admin_market_sync():
+    try:
+        from services.market_api_service import synchronize_market_prices
+
+        result = synchronize_market_prices()
+
+        if isinstance(result, dict):
+            response_data = result
+        else:
+            response_data = {
+                "result": str(result)
+            }
+
+        return jsonify({
+            "success": True,
+            "message": "Market synchronization completed.",
+            "data": response_data
+        })
+
+    except Exception:
+        logger.exception("Market synchronization failed.")
+
+        return jsonify({
+            "success": False,
+            "message": "Market synchronization failed."
+        }), 500
+
+
+# ==========================================================
+# MARKET SYNCHRONIZATION HISTORY
+# ==========================================================
+
+@app.route("/api/admin/market-sync-history")
+@admin_required
+def market_sync_history():
+    try:
+        limit = request.args.get("limit", 50, type=int)
+        limit = max(1, min(limit, 200))
+
+        rows = query_all("""
+            SELECT *
+            FROM market_rate_sync
+            ORDER BY id DESC
+            LIMIT ?
+        """, (limit,))
+
+        return jsonify({
+            "success": True,
+            "history": rows
+        })
+
+    except Exception:
+        logger.exception("Market synchronization history error.")
+        return error_response(
+            "Unable to load synchronization history.",
+            500
+        )
+
+
+# ==========================================================
+# ADMIN DASHBOARD STATISTICS
+# ==========================================================
+
+@app.route("/api/admin/stats")
+@admin_required
+def admin_stats():
+    try:
+        buyers = query_one("""
+            SELECT COUNT(*) AS total
+            FROM users
+            WHERE role='buyer'
+        """)
+
+        farmers = query_one("""
+            SELECT COUNT(*) AS total
+            FROM users
+            WHERE role='farmer'
+        """)
+
+        products = query_one("""
+            SELECT COUNT(*) AS total
+            FROM products
+        """)
+
+        orders = query_one("""
+            SELECT COUNT(*) AS total
+            FROM orders
+        """)
+
+        revenue = query_one("""
+            SELECT COALESCE(SUM(total_amount), 0) AS total
+            FROM orders
+            WHERE status != 'Cancelled'
+        """)
+
+        pending_orders = query_one("""
+            SELECT COUNT(*) AS total
+            FROM orders
+            WHERE status='Pending'
+        """)
+
+        return jsonify({
+            "success": True,
+            "stats": {
+                "buyers": buyers["total"],
+                "farmers": farmers["total"],
+                "products": products["total"],
+                "orders": orders["total"],
+                "revenue": revenue["total"],
+                "pending_orders": pending_orders["total"]
+            }
+        })
+
+    except Exception:
+        logger.exception("Admin statistics error.")
+        return error_response(
+            "Unable to load dashboard statistics.",
+            500
+        )
+
+
+# ==========================================================
+# REGIONAL PRODUCT DEMAND ANALYTICS
+# ==========================================================
+
+@app.route("/api/admin/demand")
+@admin_required
+def admin_demand():
+    try:
+        rows = query_all("""
+            SELECT
+                oi.product_id,
+                oi.product_name,
+                SUM(oi.quantity) AS total_quantity,
+                SUM(oi.subtotal) AS total_sales
+            FROM order_items oi
+            JOIN orders o ON o.id=oi.order_id
+            WHERE o.status != 'Cancelled'
+            GROUP BY oi.product_id, oi.product_name
+            ORDER BY total_quantity DESC
+        """)
+
+        return jsonify({
+            "success": True,
+            "demand": rows
+        })
+
+    except Exception:
+        logger.exception("Demand analytics error.")
+        return error_response(
+            "Unable to load demand analytics.",
+            500
+        )
+
+
+# ==========================================================
+# PRODUCT PRICE SUMMARY
+# ==========================================================
+
+@app.route("/api/admin/price-summary")
+@admin_required
+def admin_price_summary():
+    try:
+        rows = query_all("""
+            SELECT
+                id,
+                name,
+                category,
+                farmer_price,
+                customer_price,
+                mandi_price,
+                price,
+                stock
+            FROM products
+            ORDER BY name
+        """)
+
+        return jsonify({
+            "success": True,
+            "prices": rows
+        })
+
+    except Exception:
+        logger.exception("Price summary error.")
+        return error_response(
+            "Unable to load product prices.",
+            500
+        )
+
+
+# ==========================================================
+# BUYER PASSWORD RECOVERY TOKEN REQUEST
+# ==========================================================
+
+@app.route("/api/forgot-password", methods=["POST"])
+def forgot_password():
+    data = request.get_json(silent=True) or {}
+
+    email = str(data.get("email", "")).strip().lower()
+
+    if not email:
+        return error_response("Email address is required.")
+
+    user = query_one(
+        "SELECT id, email FROM users WHERE email=?",
+        (email,)
+    )
+
+    # Return the same response whether the email exists or not.
+    if user:
+        token = secrets.token_urlsafe(32)
+
+        execute("""
+            INSERT INTO password_resets (
+                email,
+                token,
+                created_at
+            )
+            VALUES (?, ?, ?)
+        """, (
+            email,
+            token,
+            datetime.now().isoformat()
+        ))
+
+        logger.info(
+            "Password recovery token created for an account."
+        )
+
+    return jsonify({
+        "success": True,
+        "message": (
+            "If the account exists, password recovery "
+            "instructions will be provided."
+        )
+    })
+
+
+# ==========================================================
+# PASSWORD RESET
+# ==========================================================
+
+@app.route("/api/reset-password", methods=["POST"])
+def reset_password():
+    data = request.get_json(silent=True) or {}
+
+    token = str(data.get("token", "")).strip()
+    new_password = str(data.get("password", ""))
+
+    if not token or not new_password:
+        return error_response(
+            "Reset token and new password are required."
+        )
+
+    if len(new_password) < 8:
+        return error_response(
+            "Password must contain at least 8 characters."
+        )
+
+    reset_record = query_one("""
+        SELECT *
+        FROM password_resets
+        WHERE token=?
+        ORDER BY id DESC
+        LIMIT 1
+    """, (token,))
+
+    if not reset_record:
+        return error_response(
+            "Invalid or expired reset token.",
+            400
+        )
+
+    try:
+        created = datetime.fromisoformat(
+            reset_record["created_at"]
+        )
+
+        age_seconds = (
+            datetime.now() - created
+        ).total_seconds()
+
+        if age_seconds < 0 or age_seconds > 1800:
+            return error_response(
+                "Reset token has expired.",
+                400
+            )
+
+        hashed_password = generate_password_hash(
+            new_password
+        )
+
+        execute("""
+            UPDATE users
+            SET password=?
+            WHERE email=?
+        """, (
+            hashed_password,
+            reset_record["email"]
+        ))
+
+        execute("""
+            DELETE FROM password_resets
+            WHERE email=?
+        """, (reset_record["email"],))
+
+        return jsonify({
+            "success": True,
+            "message": "Password updated successfully."
+        })
+
+    except Exception:
+        logger.exception("Password reset failed.")
+        return error_response(
+            "Unable to reset password.",
+            500
+        )
+
+
+# ==========================================================
+# APPLICATION ERROR HANDLERS
+# ==========================================================
+
+@app.errorhandler(404)
+def not_found(error):
+    if request.path.startswith("/api/"):
+        return jsonify({
+            "success": False,
+            "message": "API endpoint not found."
+        }), 404
+
+    return "Page not found.", 404
+
+
+@app.errorhandler(413)
+def file_too_large(error):
+    return jsonify({
+        "success": False,
+        "message": "Image must be smaller than 5 MB."
+    }), 413
+
+
+@app.errorhandler(500)
+def internal_server_error(error):
+    logger.exception("Internal server error.")
+
+    if request.path.startswith("/api/"):
+        return jsonify({
+            "success": False,
+            "message": "Internal server error."
+        }), 500
+
+    return "Internal server error.", 500
+
+
+# ==========================================================
+# APPLICATION STARTUP
+# ==========================================================
+
+if __name__ == "__main__":
+    logger.info("Starting FreshTrack application.")
+    logger.info("Database: %s", DATABASE)
+    logger.info("Upload folder: %s", UPLOAD_FOLDER)
+
+    app.run(
+        host="127.0.0.1",
+        port=int(os.getenv("PORT", 5000)),
+        debug=False,
+        use_reloader=False
+    )
