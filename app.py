@@ -2327,6 +2327,7 @@ def health():
         }), 503
 
 
+
 # ==================================================
 # INITIALIZE & RUN
 # ==================================================
@@ -2339,8 +2340,11 @@ def initialize_app():
     logger.info("FreshTrack initialization completed.")
 
 
+# Initialize for both Gunicorn (Render) and local execution.
+initialize_app()
+
+
 if __name__ == "__main__":
-    initialize_app()
 
     port = int(os.getenv("PORT", "5000"))
     debug_mode = os.getenv("FLASK_DEBUG", "false").lower() == "true"
