@@ -5,3 +5,5 @@ Werkzeug
 python-dotenv
 requests
 APScheduler
+gunicorn
+
