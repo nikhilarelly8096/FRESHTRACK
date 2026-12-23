@@ -48,7 +48,6 @@
         for (const row of rows) {
             if (!row || typeof row !== "object") continue;
 
-            // Store raw quintal/API rate (or convert per-kg back to quintal scale)
             let rateQuintal = null;
             if (isPositiveNumber(row.modal_price)) {
                 rateQuintal = Number(row.modal_price);
@@ -127,17 +126,9 @@
         return null;
     }
 
-    // Divide API/quintal market rate by 100 for kg, dozen, bunch, and piece
-    // so Banana (dozen) and Spinach (bunch) match the requested /100 scaling.
-    function getNormalizedMarketRate(rawRate, unit) {
+    function getNormalizedMarketRate(rawRate) {
         if (!isPositiveNumber(rawRate)) return null;
-        const normalizedUnit = normalizeUnit(unit);
-        const rate = Number(rawRate);
-
-        if (normalizedUnit === "kg" || normalizedUnit === "dozen" || normalizedUnit === "bunch" || normalizedUnit === "piece") {
-            return rate / 100;
-        }
-        return rate / 100;
+        return Number(rawRate) / 100;
     }
 
     function formatSelling(price, unit) {
@@ -192,7 +183,7 @@
         const unit = normalizeUnit(product.unit);
         const price = product.price ?? product.selling_price;
         const rawMarketRate = resolveRawMarketRate(product, rateMap);
-        const normalizedMarketRate = getNormalizedMarketRate(rawMarketRate, unit);
+        const normalizedMarketRate = getNormalizedMarketRate(rawMarketRate);
 
         const priceText = formatSelling(price, unit);
         const marketText = normalizedMarketRate !== null
@@ -206,7 +197,8 @@
             : "Stock availability on request";
 
         const imgSrc = resolveImageSrc(product);
-        const orderUrl = product.order_url || "/login";
+        const orderUrl = product.order_url || window.FT_ORDER_URL || "/login";
+        const orderLabel = orderUrl === "/login" ? "Login to Order" : "Order Now";
 
         return `
             <div class="product-card">
@@ -217,7 +209,7 @@
                     <div class="product-selling-price">${escapeHtml(priceText)}</div>
                     <div class="product-market-price">${escapeHtml(marketText)}</div>
                     <div class="product-stock">${escapeHtml(stockText)}</div>
-                    <a href="${escapeHtml(orderUrl)}" class="product-order-button">Login to Order</a>
+                    <a href="${escapeHtml(orderUrl)}" class="product-order-button">${escapeHtml(orderLabel)}</a>
                 </div>
             </div>
         `;
@@ -236,7 +228,7 @@
             const unit = normalizeUnit(product.unit);
             const price = product.price ?? product.selling_price;
             const rawMarketRate = resolveRawMarketRate(product, rateMap);
-            const normalizedMarketRate = getNormalizedMarketRate(rawMarketRate, unit);
+            const normalizedMarketRate = getNormalizedMarketRate(rawMarketRate);
 
             const sellingText = formatSelling(price, unit);
             const marketText = normalizedMarketRate !== null
@@ -362,11 +354,7 @@
         setLoadingState();
 
         try {
-            const [productsRes, rateMap] = await Promise.all([
-                fetch(url, { cache: "no-store" }),
-                fetchOptionalMarketRates()
-            ]);
-
+            const productsRes = await fetch(url, { cache: "no-store" });
             if (!productsRes.ok) {
                 throw new Error(`HTTP ${productsRes.status}`);
             }
@@ -375,6 +363,11 @@
             const products = Array.isArray(data)
                 ? data
                 : (Array.isArray(data.products) ? data.products : []);
+
+            const needsFallbackRates = products.some(
+                (p) => !isPositiveNumber(p.market_rate ?? p.modal_price ?? p.market_price_quintal)
+            );
+            const rateMap = needsFallbackRates ? await fetchOptionalMarketRates() : null;
 
             renderProductSections(products, query, rateMap);
             renderMarketTable(products, rateMap);
