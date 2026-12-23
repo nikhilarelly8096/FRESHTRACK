@@ -1,507 +1,774 @@
+
+
+
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Create Account | FreshTrack</title>
+    <meta name="description"
+          content="FreshTrack - Fresh fruits, vegetables, daily market rates and smart agricultural supply chain.">
 
+    <meta name="theme-color" content="#16834a">
+
+    <title>FreshTrack | Fresh From Farmers</title>
+
+    <!-- CSS CONNECTION -->
     <link rel="stylesheet"
           href="{{ url_for('static', filename='style.css') }}">
 
-    <style>
-        .register-page {
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding: 40px 15px;
-            background: #ffffff;
-        }
+    <!-- JAVASCRIPT CONNECTION -->
+    <script src="{{ url_for('static', filename='script.js') }}" defer></script>
 
-        .register-card {
-            width: 100%;
-            max-width: 520px;
-            padding: 38px;
-            background: #ffffff;
-            border: 1px solid #e3e9e5;
-            border-radius: 18px;
-            box-shadow: 0 12px 35px rgba(20, 50, 30, 0.08);
-        }
-
-        .register-logo {
-            text-align: center;
-            font-size: 28px;
-            font-weight: 800;
-            color: #198754;
-            margin-bottom: 22px;
-        }
-
-        .register-card h1 {
-            text-align: center;
-            font-size: 28px;
-            color: #193c29;
-            margin-bottom: 8px;
-        }
-
-        .register-subtitle {
-            text-align: center;
-            color: #65716a;
-            margin-bottom: 28px;
-        }
-
-        .register-card .form-group {
-            margin-bottom: 18px;
-        }
-
-        .register-card label {
-            display: block;
-            font-weight: 600;
-            margin-bottom: 7px;
-            color: #34443a;
-        }
-
-        .register-card input {
-            width: 100%;
-            padding: 13px 14px;
-            border: 1px solid #e3e9e5;
-            border-radius: 8px;
-            outline: none;
-            background: #ffffff;
-            color: #202b25;
-            box-sizing: border-box;
-        }
-
-        .register-card input:focus {
-            border-color: #198754;
-            box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.12);
-        }
-
-        .inline-row {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-        }
-
-        .inline-row input {
-            flex: 1;
-            min-width: 0;
-        }
-
-        .otp-btn {
-            padding: 12px 14px;
-            border: none;
-            border-radius: 8px;
-            background: #198754;
-            color: #ffffff;
-            font-weight: 700;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-
-        .otp-btn:hover {
-            background: #146c43;
-        }
-
-        .otp-btn:disabled {
-            background: #8aa899;
-            cursor: not-allowed;
-        }
-
-        .otp-status {
-            margin-top: 8px;
-            font-size: 13px;
-            font-weight: 600;
-            min-height: 18px;
-        }
-
-        .otp-status.ok {
-            color: #198754;
-        }
-
-        .otp-status.err {
-            color: #c62828;
-        }
-
-        .password-wrapper {
-            position: relative;
-        }
-
-        .password-wrapper input {
-            padding-right: 65px;
-        }
-
-        .show-password {
-            position: absolute;
-            right: 12px;
-            top: 50%;
-            transform: translateY(-50%);
-            border: none;
-            background: transparent;
-            color: #198754;
-            font-weight: 700;
-            cursor: pointer;
-        }
-
-        .register-card .btn {
-            width: 100%;
-            margin-top: 8px;
-            padding: 14px;
-        }
-
-        .register-card .btn:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
-
-        .register-footer {
-            text-align: center;
-            margin-top: 22px;
-            color: #65716a;
-            font-size: 14px;
-        }
-
-        .register-footer a,
-        .back-home {
-            color: #198754;
-            font-weight: 700;
-        }
-
-        .back-home {
-            display: block;
-            text-align: center;
-            margin-top: 15px;
-        }
-
-        @media(max-width: 480px) {
-            .register-card {
-                padding: 25px 20px;
-            }
-
-            .inline-row {
-                flex-direction: column;
-                align-items: stretch;
-            }
-
-            .otp-btn {
-                width: 100%;
-            }
-        }
-    </style>
 </head>
 
 <body>
 
-<div class="register-page">
+<!-- =====================================
+     HEADER / NAVIGATION
+===================================== -->
 
-    <div class="register-card">
+<header class="site-header">
 
-        <div class="register-logo">
-            🌿 FreshTrack
-        </div>
+    <div class="container navbar">
 
-        <h1>Create Account</h1>
-
-        <p class="register-subtitle">
-            Join FreshTrack today.
-        </p>
-
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="flash-message {{ category }}">
-                        {{ message }}
-                    </div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
-
-        <form id="registerForm"
-              action="{{ url_for('register') }}"
-              method="POST">
-
-            <div class="form-group">
-                <label for="name">Full Name</label>
-                <input type="text"
-                       id="name"
-                       name="name"
-                       placeholder="Enter your full name"
-                       required
-                       autocomplete="name">
-            </div>
-
-            <div class="form-group">
-                <label for="email">Email Address</label>
-                <div class="inline-row">
-                    <input type="email"
-                           id="email"
-                           name="email"
-                           placeholder="Enter your email"
-                           required
-                           autocomplete="email">
-                    <button type="button"
-                            class="otp-btn"
-                            id="sendOtpBtn">
-                        Send OTP
-                    </button>
-                </div>
-                <div id="otpStatus"
-                     class="otp-status"
-                     role="status"
-                     aria-live="polite">
-                </div>
-            </div>
-
-            <div class="form-group"
-                 id="otpBox"
-                 style="display: none;">
-                <label for="otpInput">Enter Email Verification OTP</label>
-                <div class="inline-row">
-                    <input type="text"
-                           id="otpInput"
-                           maxlength="6"
-                           inputmode="numeric"
-                           pattern="[0-9]{6}"
-                           placeholder="Enter 6-digit OTP"
-                           autocomplete="one-time-code">
-                    <button type="button"
-                            class="otp-btn"
-                            id="verifyOtpBtn">
-                        Verify Email
-                    </button>
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label for="phone">Mobile Number</label>
-                <input type="tel"
-                       id="phone"
-                       name="phone"
-                       placeholder="+919876543210"
-                       autocomplete="tel">
-            </div>
-
-            <div class="form-group">
-                <label for="region">Region / City</label>
-                <input type="text"
-                       id="region"
-                       name="region"
-                       placeholder="Enter your city or region">
-            </div>
-
-            <div class="form-group">
-                <label for="password">Password</label>
-                <div class="password-wrapper">
-                    <input type="password"
-                           id="password"
-                           name="password"
-                           placeholder="Create a password"
-                           minlength="8"
-                           required
-                           autocomplete="new-password">
-                    <button type="button"
-                            class="show-password"
-                            id="togglePassword">
-                        Show
-                    </button>
-                </div>
-            </div>
-
-            <button type="submit"
-                    class="btn btn-primary"
-                    id="submitBtn"
-                    disabled>
-                Create Account
-            </button>
-
-        </form>
-
-        <div class="register-footer">
-            Already registered?
-            <a href="{{ url_for('login') }}">Login</a>
-        </div>
-
-        <a href="{{ url_for('index') }}"
-           class="back-home">
-            ← Back to Home
+        <a href="{{ url_for('index') }}" class="logo">
+            🌱 FreshTrack
         </a>
+
+        <button class="menu-toggle"
+                id="menuToggle"
+                type="button"
+                aria-label="Toggle navigation"
+                aria-expanded="false">
+            ☰
+        </button>
+
+        <nav class="nav-links" id="navLinks">
+
+            <a href="{{ url_for('index') }}" class="nav-link">
+                Home
+            </a>
+
+            <a href="#fruits" class="nav-link">
+                Fruits
+            </a>
+
+            <a href="#vegetables" class="nav-link">
+                Vegetables
+            </a>
+
+            <a href="#market-prices" class="nav-link">
+                Market Rates
+            </a>
+
+            <a href="#about" class="nav-link">
+                About
+            </a>
+
+            {% if session.get('user_id') %}
+
+                {% if session.get('role') == 'admin' %}
+
+                    <a href="{{ url_for('admin_dashboard') }}"
+                       class="nav-login">
+                        Dashboard
+                    </a>
+
+                {% elif session.get('role') == 'farmer' %}
+
+                    <a href="{{ url_for('farmer_dashboard') }}"
+                       class="nav-login">
+                        Dashboard
+                    </a>
+
+                {% else %}
+
+                    <a href="{{ url_for('customer_dashboard') }}"
+                       class="nav-login">
+                        Dashboard
+                    </a>
+
+                {% endif %}
+
+                <a href="{{ url_for('logout') }}"
+                   class="nav-register">
+                    Logout
+                </a>
+
+            {% else %}
+
+                <a href="{{ url_for('login') }}"
+                   class="nav-login">
+                    Login
+                </a>
+
+                <a href="{{ url_for('register') }}"
+                   class="nav-register">
+                    Register
+                </a>
+
+            {% endif %}
+
+        </nav>
 
     </div>
 
-</div>
+</header>
+
+
+<!-- =====================================
+     HERO SECTION
+===================================== -->
+
+<section class="hero">
+
+    <div class="container hero-content">
+
+        <div class="hero-text">
+
+            <span class="hero-label">
+                🌿 Freshness From Farm to Home
+            </span>
+
+            <h1>
+                Fresh Produce.
+                <br>
+                <span>Fair Prices.</span>
+                Smart Farming.
+            </h1>
+
+            <p>
+                Discover fresh fruits and vegetables directly from farmers.
+                Check market rates, explore products and enjoy transparent
+                pricing with FreshTrack.
+            </p>
+
+            <div class="hero-buttons">
+
+                <a href="#products" class="btn btn-primary">
+                    Explore Products
+                </a>
+
+                <a href="#market-prices" class="btn btn-secondary">
+                    View Market Rates
+                </a>
+
+            </div>
+
+        </div>
+
+        <div class="hero-image">
+
+            <img
+                src="https://images.unsplash.com/photo-1542838132-92c53300491e?w=900"
+                alt="Fresh fruits and vegetables"
+                loading="eager">
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- =====================================
+     CATEGORY SECTION
+===================================== -->
+
+<section class="categories section-padding" id="categories">
+
+    <div class="container">
+
+        <div class="section-heading">
+
+            <span>Explore Categories</span>
+
+            <h2>Shop Fresh Produce</h2>
+
+            <p>Choose your favourite category.</p>
+
+        </div>
+
+        <div class="category-grid">
+
+            <a href="#products"
+               class="category-card"
+               data-category="Fruits">
+
+                <div class="category-icon">🍎</div>
+
+                <h3>Fruits</h3>
+
+                <p>Fresh and seasonal fruits</p>
+
+            </a>
+
+
+            <a href="#products"
+               class="category-card"
+               data-category="Vegetables">
+
+                <div class="category-icon">🥦</div>
+
+                <h3>Vegetables</h3>
+
+                <p>Fresh farm vegetables</p>
+
+            </a>
+
+
+            <a href="#products"
+               class="category-card"
+               data-category="Grains">
+
+                <div class="category-icon">🌾</div>
+
+                <h3>Grains</h3>
+
+                <p>Quality grains and pulses</p>
+
+            </a>
+
+
+            <a href="#products"
+               class="category-card"
+               data-category="Leafy Greens">
+
+                <div class="category-icon">🥬</div>
+
+                <h3>Leafy Greens</h3>
+
+                <p>Fresh green vegetables</p>
+
+            </a>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- =====================================
+     FRUITS SECTION
+===================================== -->
+
+<section class="products-section section-padding" id="fruits">
+
+    <div class="container">
+
+        <div class="section-heading">
+
+            <span>Fresh From Farms</span>
+
+            <h2>Fresh Fruits</h2>
+
+            <p>
+                Explore fresh fruits available directly from farmers.
+            </p>
+
+        </div>
+
+        <button type="button"
+                class="btn btn-secondary"
+                onclick="window.loadProducts('', 'Fruits'); document.getElementById('products').scrollIntoView({behavior:'smooth'});">
+
+            🍎 View Fruits
+
+        </button>
+
+    </div>
+
+</section>
+
+
+<!-- =====================================
+     VEGETABLES SECTION
+===================================== -->
+
+<section class="products-section section-padding" id="vegetables">
+
+    <div class="container">
+
+        <div class="section-heading">
+
+            <span>Healthy Choices</span>
+
+            <h2>Fresh Vegetables</h2>
+
+            <p>
+                Find fresh vegetables at transparent prices.
+            </p>
+
+        </div>
+
+        <button type="button"
+                class="btn btn-secondary"
+                onclick="window.loadProducts('', 'Vegetables'); document.getElementById('products').scrollIntoView({behavior:'smooth'});">
+
+            🥦 View Vegetables
+
+        </button>
+
+    </div>
+
+</section>
+
+
+<!-- =====================================
+     PRODUCTS SECTION
+===================================== -->
+
+<section class="products-section section-padding" id="products">
+
+    <div class="container">
+
+        <div class="section-heading">
+
+            <span>Our Products</span>
+
+            <h2>Available Fresh Produce</h2>
+
+            <p>
+                Search and explore available farmer products.
+            </p>
+
+        </div>
+
+
+        <!-- SEARCH -->
+
+        <div class="product-search">
+
+            <input
+                type="search"
+                id="productSearch"
+                placeholder="Search fruits, vegetables..."
+                aria-label="Search products">
+
+            <button type="button"
+                    id="searchBtn"
+                    class="btn btn-primary">
+
+                Search
+
+            </button>
+
+        </div>
+
+
+        <!-- FILTER BUTTONS -->
+
+        <div class="product-filter-buttons">
+
+            <button type="button"
+                    class="btn btn-secondary"
+                    onclick="window.loadProducts('', '')">
+                All
+            </button>
+
+            <button type="button"
+                    class="btn btn-secondary"
+                    onclick="window.loadProducts('', 'Fruits')">
+                Fruits
+            </button>
+
+            <button type="button"
+                    class="btn btn-secondary"
+                    onclick="window.loadProducts('', 'Vegetables')">
+                Vegetables
+            </button>
+
+            <button type="button"
+                    class="btn btn-secondary"
+                    onclick="window.loadProducts('', 'Grains')">
+                Grains
+            </button>
+
+            <button type="button"
+                    class="btn btn-secondary"
+                    onclick="window.loadProducts('', 'Leafy Greens')">
+                Leafy Greens
+            </button>
+
+        </div>
+
+
+        <!-- MESSAGE -->
+
+        <div id="productMessage"
+             class="product-message"
+             role="status"
+             aria-live="polite">
+        </div>
+
+
+        <!-- PRODUCT CARDS -->
+
+        <div class="product-grid" id="productGrid">
+
+            {% if products %}
+
+                {% for product in products %}
+
+                    <article class="product-card">
+
+                        <img
+                            src="{{ product.image_url if product.image_url else 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500' }}"
+                            alt="{{ product.name }}"
+                            loading="lazy">
+
+                        <div class="product-info">
+
+                            <h3>{{ product.name }}</h3>
+
+                            <p class="price">
+                                ₹{{ product.price }}
+                            </p>
+
+                            {% if product.description %}
+
+                                <p class="product-desc">
+                                    {{ product.description }}
+                                </p>
+
+                            {% endif %}
+
+                        </div>
+
+                    </article>
+
+                {% endfor %}
+
+            {% else %}
+
+                <p>Loading fresh products...</p>
+
+            {% endif %}
+
+        </div>
+
+
+        <!-- VIEW ALL -->
+
+        <div class="view-all-container">
+
+            <button type="button"
+                    id="viewProductsBtn"
+                    class="btn btn-secondary">
+
+                View All Products
+
+            </button>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- =====================================
+     MARKET RATES
+===================================== -->
+
+<section class="market-section section-padding"
+         id="market-prices">
+
+    <div class="container">
+
+        <div class="section-heading">
+
+            <span>Daily Market Updates</span>
+
+            <h2>Today's Market Rates</h2>
+
+            <p>
+                Check available commodity prices and market information.
+            </p>
+
+        </div>
+
+
+        <div class="market-table-wrapper">
+
+            <table class="market-table">
+
+                <thead>
+
+                    <tr>
+
+                        <th>Commodity</th>
+
+                        <th>Market</th>
+
+                        <th>Min Price</th>
+
+                        <th>Max Price</th>
+
+                        <th>Modal Price</th>
+
+                    </tr>
+
+                </thead>
+
+
+                <tbody id="marketRatesBody">
+
+                    {% if market_prices %}
+
+                        {% for item in market_prices %}
+
+                            <tr>
+
+                                <td>{{ item.commodity }}</td>
+
+                                <td>{{ item.market }}</td>
+
+                                <td>₹{{ item.min_price }}</td>
+
+                                <td>₹{{ item.max_price }}</td>
+
+                                <td>₹{{ item.modal_price }}</td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    {% else %}
+
+                        <tr>
+                            <td colspan="5">
+                                Loading market rates...
+                            </td>
+                        </tr>
+
+                    {% endif %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+
+        <p class="market-note">
+            Market prices are subject to change depending on market
+            conditions and available data.
+        </p>
+
+    </div>
+
+</section>
+
+
+<!-- =====================================
+     FEATURES
+===================================== -->
+
+<section class="features-section section-padding">
+
+    <div class="container">
+
+        <div class="section-heading">
+
+            <span>Why FreshTrack?</span>
+
+            <h2>Smarter Agricultural Supply Chain</h2>
+
+        </div>
+
+
+        <div class="features-grid">
+
+
+            <div class="feature-card">
+
+                <div class="feature-icon">🚜</div>
+
+                <h3>Direct From Farmers</h3>
+
+                <p>
+                    Connect buyers with farmers and discover fresh
+                    agricultural products.
+                </p>
+
+            </div>
+
+
+            <div class="feature-card">
+
+                <div class="feature-icon">💰</div>
+
+                <h3>Transparent Pricing</h3>
+
+                <p>
+                    View product prices and available market-rate
+                    information.
+                </p>
+
+            </div>
+
+
+            <div class="feature-card">
+
+                <div class="feature-icon">📦</div>
+
+                <h3>Smart Supply Chain</h3>
+
+                <p>
+                    Support better product availability and supply
+                    management.
+                </p>
+
+            </div>
+
+
+            <div class="feature-card">
+
+                <div class="feature-icon">📊</div>
+
+                <h3>Demand Tracking</h3>
+
+                <p>
+                    Understand customer demand through product and
+                    order information.
+                </p>
+
+            </div>
+
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- =====================================
+     ABOUT
+===================================== -->
+
+<section class="about-section section-padding" id="about">
+
+    <div class="container about-content">
+
+        <div class="about-text">
+
+            <span>About FreshTrack</span>
+
+            <h2>Connecting Farmers and Buyers</h2>
+
+            <p>
+                FreshTrack is an agricultural marketplace and supply-chain
+                management platform designed to connect farmers and buyers.
+
+                It helps users explore fresh produce, check market rates,
+                manage products, and improve access to agricultural
+                information.
+            </p>
+
+            {% if not session.get('user_id') %}
+
+                <a href="{{ url_for('register') }}"
+                   class="btn btn-primary">
+                    Join FreshTrack
+                </a>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- =====================================
+     FOOTER
+===================================== -->
+
+<footer class="site-footer">
+
+    <div class="container footer-content">
+
+
+        <div class="footer-brand">
+
+            <h2>🌱 FreshTrack</h2>
+
+            <p>
+                Fresh Produce. Fair Prices. Smart Supply Chain.
+            </p>
+
+        </div>
+
+
+        <div class="footer-links">
+
+            <h3>Quick Links</h3>
+
+            <a href="{{ url_for('index') }}">Home</a>
+
+            <a href="#fruits">Fruits</a>
+
+            <a href="#vegetables">Vegetables</a>
+
+            <a href="#market-prices">Market Rates</a>
+
+            <a href="#about">About</a>
+
+            {% if not session.get('user_id') %}
+
+                <a href="{{ url_for('login') }}">Login</a>
+
+                <a href="{{ url_for('register') }}">Register</a>
+
+            {% endif %}
+
+        </div>
+
+
+        <div class="footer-contact">
+
+            <h3>FreshTrack</h3>
+
+            <p>Connecting farmers and buyers.</p>
+
+            <p>Supporting smarter agriculture.</p>
+
+        </div>
+
+
+    </div>
+
+
+    <div class="footer-bottom">
+
+        <p>
+            &copy; <span id="currentYear"></span>
+            FreshTrack. All Rights Reserved.
+        </p>
+
+    </div>
+
+</footer>
+
+
+<!-- YEAR ONLY - OTHER JAVASCRIPT IS IN static/script.js -->
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {
-    const registerForm = document.getElementById("registerForm");
-    const emailInput = document.getElementById("email");
-    const passwordInput = document.getElementById("password");
-    const togglePassword = document.getElementById("togglePassword");
-    const sendOtpBtn = document.getElementById("sendOtpBtn");
-    const verifyOtpBtn = document.getElementById("verifyOtpBtn");
-    const otpBox = document.getElementById("otpBox");
-    const otpInput = document.getElementById("otpInput");
-    const otpStatus = document.getElementById("otpStatus");
-    const submitBtn = document.getElementById("submitBtn");
 
-    let verifiedEmail = "";
-    let otpSentEmail = "";
-    let cooldownTimer = null;
+    const year = document.getElementById("currentYear");
 
-    function setStatus(message, success) {
-        otpStatus.textContent = message;
-        otpStatus.className = "otp-status " + (success ? "ok" : "err");
+    if (year) {
+        year.textContent = new Date().getFullYear();
     }
 
-    function startCooldown(seconds = 30) {
-        clearInterval(cooldownTimer);
-        let remaining = seconds;
-        sendOtpBtn.disabled = true;
-        sendOtpBtn.textContent = `Resend (${remaining}s)`;
-
-        cooldownTimer = setInterval(function () {
-            remaining -= 1;
-            if (remaining <= 0) {
-                clearInterval(cooldownTimer);
-                sendOtpBtn.disabled = false;
-                sendOtpBtn.textContent = "Send OTP";
-            } else {
-                sendOtpBtn.textContent = `Resend (${remaining}s)`;
-            }
-        }, 1000);
-    }
-
-    function resetVerification(clearCooldown = false) {
-        verifiedEmail = "";
-        otpSentEmail = "";
-        otpInput.value = "";
-        otpBox.style.display = "none";
-        submitBtn.disabled = true;
-        verifyOtpBtn.disabled = false;
-        verifyOtpBtn.textContent = "Verify Email";
-        emailInput.readOnly = false;
-
-        if (clearCooldown) {
-            clearInterval(cooldownTimer);
-            sendOtpBtn.disabled = false;
-            sendOtpBtn.textContent = "Send OTP";
-        }
-        setStatus("Please verify your email address.", false);
-    }
-
-    togglePassword.addEventListener("click", function () {
-        const isHidden = passwordInput.type === "password";
-        passwordInput.type = isHidden ? "text" : "password";
-        togglePassword.textContent = isHidden ? "Hide" : "Show";
-    });
-
-    emailInput.addEventListener("input", function () {
-        const current = emailInput.value.trim().toLowerCase();
-        if (current !== verifiedEmail || current !== otpSentEmail) {
-            resetVerification(false);
-        }
-    });
-
-    sendOtpBtn.addEventListener("click", async function () {
-        const email = emailInput.value.trim().toLowerCase();
-
-        if (!email || !emailInput.checkValidity()) {
-            setStatus("Please enter a valid email address.", false);
-            emailInput.focus();
-            return;
-        }
-
-        sendOtpBtn.disabled = true;
-        setStatus("Sending OTP to your email...", true);
-
-        try {
-            const response = await fetch("/send-otp", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email })
-            });
-
-            const data = await response.json();
-
-            if (!response.ok || !data.success) {
-                setStatus(
-                    data.message || data.error || "Unable to send OTP. Please try again.",
-                    false
-                );
-                sendOtpBtn.disabled = false;
-                return;
-            }
-
-            otpSentEmail = email;
-            otpBox.style.display = "block";
-            setStatus(
-                data.message || "OTP sent successfully. Check your Gmail inbox.",
-                true
-            );
-            otpInput.focus();
-            startCooldown(30);
-        } catch (error) {
-            console.error("Send OTP error:", error);
-            setStatus("Network error while sending OTP.", false);
-            sendOtpBtn.disabled = false;
-        }
-    });
-
-    verifyOtpBtn.addEventListener("click", async function () {
-        const email = emailInput.value.trim().toLowerCase();
-        const otp = otpInput.value.trim();
-
-        if (!otpSentEmail || otpSentEmail !== email) {
-            setStatus("Please send a new OTP for this email address.", false);
-            return;
-        }
-
-        if (!/^[0-9]{6}$/.test(otp)) {
-            setStatus("Please enter a valid 6-digit OTP.", false);
-            otpInput.focus();
-            return;
-        }
-
-        verifyOtpBtn.disabled = true;
-        setStatus("Verifying email OTP...", true);
-
-        try {
-            const response = await fetch("/verify-otp", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email, otp })
-            });
-
-            const data = await response.json();
-
-            if (!response.ok || !data.success) {
-                setStatus(
-                    data.message || data.error || "OTP verification failed.",
-                    false
-                );
-                verifyOtpBtn.disabled = false;
-                return;
-            }
-
-            verifiedEmail = email;
-            emailInput.readOnly = true;
-            verifyOtpBtn.textContent = "Verified";
-            submitBtn.disabled = false;
-            setStatus("Email verified successfully! You can create your account.", true);
-        } catch (error) {
-            console.error("Verify OTP error:", error);
-            setStatus("Network error during verification.", false);
-            verifyOtpBtn.disabled = false;
-        }
-    });
-
-    registerForm.addEventListener("submit", function (event) {
-        const email = emailInput.value.trim().toLowerCase();
-        if (!verifiedEmail || verifiedEmail !== email) {
-            event.preventDefault();
-            submitBtn.disabled = true;
-            setStatus("Please verify your email before creating your account.", false);
-        }
-    });
 });
 </script>
 

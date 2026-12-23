@@ -2,11 +2,11 @@
 
 
 
+
 /* =========================================
-   FRESHTRACK - MAIN STYLESHEET
+   FRESHTRACK - COMPLETE MAIN STYLESHEET
    White & Emerald Enterprise Design
 ========================================= */
-
 
 /* =========================================
    1. GLOBAL VARIABLES
@@ -27,6 +27,9 @@
     --white: #ffffff;
     --background: #f8fafc;
 
+    --danger: #dc2626;
+    --warning: #f59e0b;
+
     --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
     --shadow-md: 0 8px 25px rgba(15, 23, 42, 0.08);
     --shadow-lg: 0 15px 40px rgba(15, 23, 42, 0.12);
@@ -37,7 +40,6 @@
 
     --container: 1200px;
 }
-
 
 /* =========================================
    2. RESET
@@ -74,7 +76,8 @@ a {
 
 button,
 input,
-select {
+select,
+textarea {
     font: inherit;
 }
 
@@ -85,7 +88,6 @@ button {
 [hidden] {
     display: none !important;
 }
-
 
 /* =========================================
    3. NAVBAR
@@ -143,7 +145,6 @@ button {
     color: var(--text);
     font-size: 14px;
     font-weight: 600;
-
     transition: color 0.2s ease;
 }
 
@@ -157,8 +158,6 @@ button {
 
     padding: 10px 18px;
     border-radius: var(--radius-sm);
-
-    transition: background 0.2s ease;
 }
 
 .nav-register:hover {
@@ -188,7 +187,6 @@ button {
 
 .nav-admin:hover {
     background: var(--green-deep);
-    border-color: var(--green-deep);
     transform: translateY(-2px);
 }
 
@@ -206,7 +204,6 @@ button {
     font-size: 24px;
 }
 
-
 /* =========================================
    4. HERO SECTION
 ========================================= */
@@ -214,13 +211,11 @@ button {
 .hero {
     max-width: var(--container);
     margin: auto;
-
     padding: 75px 25px;
 
     display: grid;
     grid-template-columns: 1fr 1fr;
     align-items: center;
-
     gap: 55px;
 }
 
@@ -230,14 +225,12 @@ button {
 
 .hero-tag {
     display: inline-block;
-
     padding: 8px 15px;
 
     background: var(--green-light);
     color: var(--green-dark);
 
     border-radius: 30px;
-
     font-size: 13px;
     font-weight: 700;
 
@@ -247,10 +240,8 @@ button {
 .hero-content h1 {
     font-size: clamp(38px, 5vw, 62px);
     line-height: 1.15;
-
     color: var(--heading);
     font-weight: 800;
-
     margin-bottom: 22px;
 }
 
@@ -260,10 +251,8 @@ button {
 
 .hero-content > p {
     max-width: 510px;
-
     font-size: 17px;
     line-height: 1.8;
-
     color: var(--muted);
     margin-bottom: 30px;
 }
@@ -272,7 +261,6 @@ button {
     display: flex;
     align-items: center;
     gap: 14px;
-
     flex-wrap: wrap;
 }
 
@@ -286,7 +274,6 @@ button {
     padding: 12px 23px;
 
     border-radius: 9px;
-
     font-size: 14px;
     font-weight: 700;
 
@@ -317,7 +304,6 @@ button {
 .hero-points {
     display: flex;
     flex-wrap: wrap;
-
     gap: 18px;
     margin-top: 30px;
 }
@@ -336,16 +322,13 @@ button {
 .hero-image img {
     width: 100%;
     height: 420px;
-
     object-fit: cover;
     border-radius: var(--radius-lg);
-
     box-shadow: var(--shadow-lg);
 }
 
 .hero-image-label {
     position: absolute;
-
     left: 20px;
     bottom: 20px;
 
@@ -356,7 +339,6 @@ button {
 
     background: rgba(255, 255, 255, 0.96);
     border-radius: 12px;
-
     box-shadow: var(--shadow-md);
 }
 
@@ -370,7 +352,6 @@ button {
     font-size: 13px;
 }
 
-
 /* =========================================
    5. TRUST BAR
 ========================================= */
@@ -378,7 +359,6 @@ button {
 .trust-bar {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-
     gap: 20px;
 
     padding: 30px 7%;
@@ -406,7 +386,6 @@ button {
     font-size: 13px;
 }
 
-
 /* =========================================
    6. COMMON SECTIONS
 ========================================= */
@@ -414,7 +393,6 @@ button {
 .section {
     max-width: var(--container);
     margin: auto;
-
     padding: 75px 25px;
 }
 
@@ -425,7 +403,6 @@ button {
 
 .section-label {
     display: inline-block;
-
     margin-bottom: 10px;
 
     color: var(--green);
@@ -438,10 +415,8 @@ button {
 
 .section-heading h2 {
     color: var(--heading);
-
     font-size: clamp(27px, 4vw, 38px);
     line-height: 1.3;
-
     margin-bottom: 12px;
 }
 
@@ -449,7 +424,6 @@ button {
     color: var(--muted);
     font-size: 15px;
 }
-
 
 /* =========================================
    7. CATEGORY SECTION
@@ -467,18 +441,14 @@ button {
 
 .category-card {
     display: block;
-
     background: var(--white);
 
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
-
     overflow: hidden;
 
     box-shadow: var(--shadow-sm);
-
-    transition: transform 0.25s ease,
-                box-shadow 0.25s ease;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 
 .category-card:hover {
@@ -489,9 +459,7 @@ button {
 .category-card > img {
     width: 100%;
     height: 220px;
-
     object-fit: cover;
-
     transition: transform 0.4s ease;
 }
 
@@ -503,9 +471,7 @@ button {
     display: flex;
     align-items: center;
     justify-content: space-between;
-
     gap: 12px;
-
     padding: 20px;
 }
 
@@ -522,12 +488,10 @@ button {
 
 .category-button {
     flex-shrink: 0;
-
     color: var(--green-dark);
     font-size: 13px;
     font-weight: 700;
 }
-
 
 /* =========================================
    8. MARKET RATE SECTION
@@ -548,7 +512,6 @@ button {
 
     max-width: 850px;
     margin: 0 auto 25px;
-
     padding: 20px;
 
     background: var(--white);
@@ -565,10 +528,8 @@ button {
     justify-content: center;
 
     flex-shrink: 0;
-
     background: var(--green-light);
     border-radius: 12px;
-
     font-size: 25px;
 }
 
@@ -588,17 +549,14 @@ button {
     overflow-x: auto;
 
     background: var(--white);
-
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
-
     box-shadow: var(--shadow-sm);
 }
 
 .market-table {
     width: 100%;
     min-width: 650px;
-
     border-collapse: collapse;
 }
 
@@ -606,15 +564,12 @@ button {
 .market-table td {
     padding: 17px 20px;
     text-align: left;
-
     border-bottom: 1px solid var(--border);
 }
 
 .market-table th {
     background: var(--green-soft);
-
     color: var(--green-dark);
-
     font-size: 13px;
     font-weight: 800;
 }
@@ -639,7 +594,6 @@ button {
 
 .market-note {
     margin-top: 15px;
-
     color: var(--muted);
     font-size: 12px;
     text-align: center;
@@ -647,11 +601,8 @@ button {
 
 .price-difference {
     display: inline-block;
-
     padding: 5px 10px;
-
     border-radius: 20px;
-
     font-size: 11px;
     font-weight: 700;
 }
@@ -671,7 +622,6 @@ button {
     color: #64748b;
 }
 
-
 /* =========================================
    9. PRODUCTS SECTION
 ========================================= */
@@ -684,17 +634,14 @@ button {
     display: flex;
     align-items: center;
     justify-content: center;
-
     gap: 12px;
     flex-wrap: wrap;
-
     margin-bottom: 40px;
 }
 
 .product-controls input,
 .product-controls select {
     min-height: 47px;
-
     padding: 11px 15px;
 
     border: 1px solid var(--border);
@@ -702,7 +649,6 @@ button {
 
     background: var(--white);
     color: var(--heading);
-
     outline: none;
 }
 
@@ -722,34 +668,31 @@ button {
 
 .product-section-title {
     color: var(--heading);
-
     font-size: 24px;
     font-weight: 800;
-
     margin: 35px 0 20px;
 }
 
 .product-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-
     gap: 22px;
 }
 
+/* Product card */
+
 .product-card {
     min-width: 0;
+    display: flex;
+    flex-direction: column;
 
     background: var(--white);
-
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
-
     overflow: hidden;
 
     box-shadow: var(--shadow-sm);
-
-    transition: transform 0.25s ease,
-                box-shadow 0.25s ease;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 
 .product-card:hover {
@@ -757,72 +700,147 @@ button {
     box-shadow: var(--shadow-md);
 }
 
-.product-card > img {
+/* Product images */
+
+.product-image-container {
     width: 100%;
     height: 185px;
-
-    object-fit: cover;
-
+    overflow: hidden;
     background: var(--background);
 }
 
+.product-image-container img,
+.product-card > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: var(--background);
+    transition: transform 0.3s ease;
+}
+
+.product-card:hover .product-image-container img,
+.product-card:hover > img {
+    transform: scale(1.04);
+}
+
+/* Product content */
+
 .product-card-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
     padding: 17px;
 }
 
 .product-category {
     display: inline-block;
-
     padding: 5px 10px;
 
     background: var(--green-light);
     color: var(--green-dark);
 
     border-radius: 20px;
-
     font-size: 11px;
     font-weight: 700;
-
     margin-bottom: 10px;
 }
 
 .product-card-content h3 {
+    width: 100%;
     color: var(--heading);
-
     font-size: 17px;
     font-weight: 800;
-
-    margin-bottom: 12px;
+    margin-bottom: 8px;
 }
+
+/* Selling price */
 
 .product-price-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-
     margin-bottom: 8px;
 }
 
 .product-selling-price {
     color: var(--green-dark);
-
     font-size: 17px;
     font-weight: 800;
+    margin-bottom: 7px;
 }
 
 .product-market-price {
     color: var(--muted);
     font-size: 12px;
-
     margin-bottom: 8px;
+    line-height: 1.6;
 }
+
+/* Product rating */
+
+.product-rating {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 5px 0 12px;
+}
+
+.rating-stars {
+    color: #f5a623;
+    font-size: 17px;
+    letter-spacing: 2px;
+}
+
+.rating-value {
+    color: var(--heading);
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.rating-count {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+/* Price comparison status */
+
+.product-price-status {
+    display: inline-block;
+    padding: 5px 10px;
+    margin: 4px 0 10px;
+
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.product-price-status.price-lower {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.product-price-status.price-higher {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.product-price-status.price-same {
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+/* Stock */
 
 .product-stock {
     color: var(--muted);
     font-size: 12px;
-
     margin-bottom: 15px;
+    line-height: 1.6;
 }
+
+/* Order button */
 
 .product-order-button {
     display: flex;
@@ -831,14 +849,13 @@ button {
 
     width: 100%;
     min-height: 42px;
-
     padding: 10px;
+    margin-top: auto;
 
     background: var(--green);
     color: var(--white);
 
     border-radius: 8px;
-
     font-size: 13px;
     font-weight: 700;
 
@@ -849,10 +866,21 @@ button {
     background: var(--green-dark);
 }
 
+/* Search results */
+
+#searchResultsSection {
+    margin-bottom: 35px;
+}
+
+#searchProducts {
+    margin-top: 20px;
+}
+
+/* Loading and empty states */
+
 .loading-message,
 .no-products {
     grid-column: 1 / -1;
-
     width: 100%;
     padding: 25px;
 
@@ -863,14 +891,12 @@ button {
     border-radius: var(--radius-md);
 }
 
-
 /* =========================================
    10. FEATURES SECTION
 ========================================= */
 
 .features-section {
     max-width: 100%;
-
     background: var(--green-soft);
 
     padding-left: max(25px, calc((100% - var(--container)) / 2));
@@ -880,7 +906,6 @@ button {
 .features-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-
     gap: 22px;
 }
 
@@ -888,14 +913,11 @@ button {
     padding: 27px 20px;
 
     background: var(--white);
-
     border: 1px solid #dcfce7;
     border-radius: var(--radius-md);
 
     text-align: center;
-
-    transition: transform 0.2s ease,
-                box-shadow 0.2s ease;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .feature-card:hover {
@@ -905,16 +927,13 @@ button {
 
 .feature-card > span {
     display: block;
-
     margin-bottom: 15px;
-
     font-size: 35px;
 }
 
 .feature-card h3 {
     color: var(--heading);
     font-size: 17px;
-
     margin-bottom: 10px;
 }
 
@@ -923,30 +942,25 @@ button {
     font-size: 13px;
 }
 
-
 /* =========================================
    11. CALL TO ACTION
 ========================================= */
 
 .cta-section {
     padding: 65px 25px;
-
     background: var(--green-dark);
     color: var(--white);
-
     text-align: center;
 }
 
 .cta-section h2 {
     font-size: clamp(25px, 4vw, 36px);
-
     margin-bottom: 12px;
 }
 
 .cta-section p {
     color: #dcfce7;
     font-size: 15px;
-
     margin-bottom: 25px;
 }
 
@@ -961,7 +975,6 @@ button {
     color: var(--green-dark);
 
     border-radius: 9px;
-
     font-size: 14px;
     font-weight: 800;
 
@@ -973,7 +986,6 @@ button {
     transform: translateY(-2px);
 }
 
-
 /* =========================================
    12. FOOTER
 ========================================= */
@@ -981,7 +993,6 @@ button {
 .footer {
     background: #10251a;
     color: var(--white);
-
     padding: 55px 7% 20px;
 }
 
@@ -991,7 +1002,6 @@ button {
 
     display: grid;
     grid-template-columns: 2fr 1fr;
-
     gap: 40px;
 
     padding-bottom: 35px;
@@ -1004,7 +1014,6 @@ button {
 
 .footer-logo p {
     max-width: 350px;
-
     color: #cbd5e1;
     font-size: 14px;
 }
@@ -1013,21 +1022,18 @@ button {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-
     gap: 10px;
 }
 
 .footer-links h3 {
     color: var(--white);
     font-size: 17px;
-
     margin-bottom: 5px;
 }
 
 .footer-links a {
     color: #cbd5e1;
     font-size: 13px;
-
     transition: color 0.2s ease;
 }
 
@@ -1038,20 +1044,33 @@ button {
 .footer-bottom {
     max-width: var(--container);
     margin: auto;
-
     padding-top: 20px;
 
     border-top: 1px solid rgba(255, 255, 255, 0.15);
-
     text-align: center;
 
     color: #cbd5e1;
     font-size: 12px;
 }
 
+/* =========================================
+   13. GENERAL FORMS
+========================================= */
+
+input,
+select,
+textarea {
+    max-width: 100%;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    outline-color: var(--green);
+}
 
 /* =========================================
-   13. RESPONSIVE - TABLETS
+   14. RESPONSIVE - TABLETS
 ========================================= */
 
 @media (max-width: 1050px) {
@@ -1079,12 +1098,10 @@ button {
     .features-grid {
         grid-template-columns: repeat(2, 1fr);
     }
-
 }
 
-
 /* =========================================
-   14. RESPONSIVE - MOBILE NAVIGATION
+   15. RESPONSIVE - MOBILE NAVIGATION
 ========================================= */
 
 @media (max-width: 800px) {
@@ -1103,22 +1120,18 @@ button {
         display: none;
 
         position: absolute;
-
         top: 70px;
         left: 0;
         right: 0;
 
         padding: 20px 6%;
-
         background: var(--white);
 
         border-bottom: 1px solid var(--border);
-
         box-shadow: var(--shadow-md);
 
         flex-direction: column;
         align-items: stretch;
-
         gap: 0;
     }
 
@@ -1128,9 +1141,7 @@ button {
 
     .nav-links a {
         display: block;
-
         padding: 12px 8px;
-
         font-size: 14px;
     }
 
@@ -1142,7 +1153,6 @@ button {
 
     .hero {
         grid-template-columns: 1fr;
-
         padding-top: 50px;
         gap: 35px;
     }
@@ -1166,12 +1176,10 @@ button {
     .product-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-
 }
 
-
 /* =========================================
-   15. RESPONSIVE - SMALL MOBILE
+   16. RESPONSIVE - SMALL MOBILE
 ========================================= */
 
 @media (max-width: 520px) {
@@ -1258,6 +1266,7 @@ button {
         grid-template-columns: 1fr;
     }
 
+    .product-image-container,
     .product-card > img {
         height: 220px;
     }
@@ -1283,17 +1292,20 @@ button {
         font-size: 12px;
     }
 
+    .rating-stars {
+        font-size: 15px;
+    }
 }
 
-
 /* =========================================
-   16. ACCESSIBILITY AND INTERACTIONS
+   17. ACCESSIBILITY
 ========================================= */
 
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+textarea:focus-visible {
     outline: 3px solid rgba(22, 163, 74, 0.35);
     outline-offset: 3px;
 }
@@ -1303,7 +1315,22 @@ select:focus-visible {
     color: var(--green-dark);
 }
 
+/* =========================================
+   18. REDUCED MOTION
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
 
 /* =========================================
-   END OF FRESHTRACK STYLESHEET
+   END OF FRESHTRACK MAIN STYLESHEET
 ========================================= */

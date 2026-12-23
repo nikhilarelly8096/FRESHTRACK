@@ -1,24 +1,23 @@
-import hashlib
-import hmac
-import logging
 import os
+import sqlite3
+import logging
 import secrets
 import smtplib
-import sqlite3
+import hashlib
 import time
-from datetime import datetime, timedelta
-from email.message import EmailMessage
-from functools import wraps
 from pathlib import Path
+from datetime import datetime, timedelta
+from functools import wraps
+from email.message import EmailMessage
 
 from dotenv import load_dotenv
 from flask import (
-    Flask, flash, jsonify, redirect, render_template,
-    request, session, url_for
+    Flask, render_template, request, redirect,
+    url_for, session, flash, jsonify
 )
 from werkzeug.security import (
-    check_password_hash,
-    generate_password_hash
+    generate_password_hash,
+    check_password_hash
 )
 from werkzeug.utils import secure_filename
 
@@ -65,7 +64,7 @@ ALLOWED_IMAGE_EXTENSIONS = {
 }
 
 # ==================================================
-# EMAIL OTP CONFIGURATION (EMAIL ONLY)
+# EMAIL OTP CONFIGURATION
 # ==================================================
 
 OTP_TTL_SECONDS = 300          # OTP expires after 5 minutes
@@ -102,16 +101,22 @@ def get_db():
 def check_database():
     """
     Validate the existing SQLite database before any schema migration.
+
+    This function deliberately does NOT create, reset, delete, or repair a
+    database. A damaged database must be recovered to a separate file first.
+    All rows returned by PRAGMA integrity_check are inspected.
     """
     if not DATABASE_PATH.exists():
         raise FileNotFoundError(
             f"Database not found: {DATABASE_PATH}. "
-            "FreshTrack will not create an empty database automatically."
+            "FreshTrack will not create an empty database automatically. "
+            "Restore or explicitly create the database first."
         )
 
     if DATABASE_PATH.stat().st_size == 0:
         raise sqlite3.DatabaseError(
-            f"Database file is empty (0 bytes): {DATABASE_PATH}."
+            f"Database file is empty (0 bytes): {DATABASE_PATH}. "
+            "Startup stopped to protect your data."
         )
 
     connection = None
@@ -126,19 +131,25 @@ def check_database():
         ).fetchall()
 
         messages = [str(row[0]) for row in results]
+
         if messages != ["ok"]:
             details = "; ".join(messages[:20]) or "No integrity result returned"
             raise sqlite3.DatabaseError(
-                f"SQLite integrity check failed for {DATABASE_PATH}: {details}."
+                f"SQLite integrity check failed for {DATABASE_PATH}: {details}. "
+                "Do not run initialize_database() on this file. "
+                "Recover readable records into a separate database first."
             )
 
         logger.info("Database integrity check passed: %s", DATABASE_PATH)
         return True
+
     except sqlite3.DatabaseError as exc:
         logger.exception("SQLite database integrity check failed: %s", DATABASE_PATH)
         raise sqlite3.DatabaseError(
-            f"FreshTrack cannot safely use database '{DATABASE_PATH}'. SQLite reported: {exc}"
+            f"FreshTrack cannot safely use database '{DATABASE_PATH}'. "
+            f"SQLite reported: {exc}"
         ) from exc
+
     finally:
         if connection is not None:
             connection.close()
@@ -159,6 +170,7 @@ def table_exists(connection, table_name):
 def get_columns(connection, table_name):
     if not table_exists(connection, table_name):
         return []
+
     return [
         row["name"]
         for row in connection.execute(
@@ -203,6 +215,7 @@ def execute_sql(sql, params=()):
 def initialize_database(run_integrity_check=True):
     """
     Add missing tables and columns without deleting existing data.
+    Only run after the existing database passes integrity_check.
     """
     if run_integrity_check:
         check_database()
@@ -420,9 +433,16 @@ def initialize_database(run_integrity_check=True):
             for column, definition in columns.items():
                 ensure_column(connection, table, column, definition)
 
-        connection.execute("CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)")
-        connection.execute("CREATE INDEX IF NOT EXISTS idx_inventory_product ON inventory(product_id)")
-        connection.execute("CREATE INDEX IF NOT EXISTS idx_market_product ON market_rate_details(product_id)")
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_inventory_product ON inventory(product_id)"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_market_product ON market_rate_details(product_id)"
+        )
+
         connection.commit()
 
     create_default_admin()
@@ -435,6 +455,9 @@ def initialize_product_features(run_integrity_check=False):
 
     with get_db() as connection:
         ensure_column(connection, "products", "farmer_id", "INTEGER")
+        # Demo catalogue fields. Existing product rows are preserved.
+        ensure_column(connection, "products", "rating", "REAL DEFAULT 0")
+        ensure_column(connection, "products", "rating_count", "INTEGER DEFAULT 0")
         ensure_column(connection, "users", "state", "TEXT")
         ensure_column(connection, "users", "district", "TEXT")
         ensure_column(connection, "users", "mandal", "TEXT")
@@ -454,12 +477,20 @@ def initialize_product_features(run_integrity_check=False):
 
         cart_columns = get_columns(connection, "cart")
         product_columns = get_columns(connection, "products")
+
         logger.info("Existing cart columns: %s", cart_columns)
 
         if "farmer_id" in product_columns:
-            connection.execute("CREATE INDEX IF NOT EXISTS idx_products_farmer ON products(farmer_id)")
+            connection.execute("""
+                CREATE INDEX IF NOT EXISTS idx_products_farmer
+                ON products(farmer_id)
+            """)
+
         if "buyer_id" in cart_columns:
-            connection.execute("CREATE INDEX IF NOT EXISTS idx_cart_buyer ON cart(buyer_id)")
+            connection.execute("""
+                CREATE INDEX IF NOT EXISTS idx_cart_buyer
+                ON cart(buyer_id)
+            """)
 
         connection.commit()
 
@@ -467,23 +498,163 @@ def initialize_product_features(run_integrity_check=False):
 
 
 # ==================================================
+# SAMPLE PRODUCT CATALOGUE (DEMO DATA)
+# ==================================================
+
+def seed_sample_products():
+    """Insert an illustrative demo catalogue, stock and market-rate examples.
+
+    Product prices are sample retail prices in INR per stated unit.
+    Market rates are sample mandi-style values in INR per quintal for kg-based
+    produce only. They are NOT live market prices or verified customer ratings.
+    Existing farmer products, catalogue prices and real market-rate records are
+    never overwritten. Set FRESHTRACK_SEED_DEMO_PRODUCTS=false to skip seeding.
+    """
+    disabled_values = ("0", "false", "no", "off")
+    if os.getenv("FRESHTRACK_SEED_DEMO_PRODUCTS", "true").strip().lower() in disabled_values:
+        logger.info("Demo product seeding disabled by environment setting.")
+        return
+
+    # name, category, unit, retail_price, description, rating, rating_count,
+    # stock_quantity, demo_market_rate_per_kg
+    sample_products = [
+        ("Tomato", "Vegetables", "kg", 30.00, "Fresh tomatoes. Demo retail price per kg.", 4.5, 12, 120, 24.00),
+        ("Onion", "Vegetables", "kg", 35.00, "Fresh onions. Demo retail price per kg.", 4.3, 9, 150, 29.00),
+        ("Potato", "Vegetables", "kg", 28.00, "Fresh potatoes. Demo retail price per kg.", 4.4, 10, 180, 22.00),
+        ("Carrot", "Vegetables", "kg", 45.00, "Fresh carrots. Demo retail price per kg.", 4.2, 7, 80, 38.00),
+        ("Green Chilli", "Vegetables", "kg", 55.00, "Green chillies. Demo retail price per kg.", 4.1, 6, 45, 48.00),
+        ("Banana", "Fruits", "kg", 50.00, "Fresh bananas. Demo retail price per kg.", 4.6, 15, 100, 42.00),
+        ("Apple", "Fruits", "kg", 160.00, "Fresh apples. Demo retail price per kg.", 4.5, 18, 60, 135.00),
+        ("Mango", "Fruits", "kg", 90.00, "Seasonal mangoes. Demo retail price per kg.", 4.7, 8, 70, 76.00),
+        ("Spinach", "Leafy Greens", "bunch", 20.00, "Fresh spinach. Demo retail price per bunch.", 4.0, 5, 50, None),
+        ("Coriander", "Leafy Greens", "bunch", 15.00, "Fresh coriander. Demo retail price per bunch.", 4.2, 4, 55, None),
+        ("Cabbage", "Vegetables", "kg", 32.00, "Fresh cabbage. Demo retail price per kg.", 4.3, 7, 75, 26.00),
+        ("Cauliflower", "Vegetables", "kg", 40.00, "Fresh cauliflower. Demo retail price per kg.", 4.2, 6, 65, 34.00),
+        ("Papaya", "Fruits", "kg", 45.00, "Fresh papaya. Demo retail price per kg.", 4.1, 5, 55, 37.00),
+        ("Grapes", "Fruits", "kg", 85.00, "Fresh grapes. Demo retail price per kg.", 4.4, 9, 40, 72.00),
+    ]
+
+    now = datetime.now().isoformat(timespec="seconds")
+    today = datetime.now().date().isoformat()
+    inserted = 0
+    rates_inserted = 0
+
+    with get_db() as connection:
+        warehouse = connection.execute(
+            "SELECT id FROM warehouses WHERE name = ? LIMIT 1",
+            ("FreshTrack Demo Warehouse",)
+        ).fetchone()
+        if warehouse:
+            warehouse_id = warehouse["id"]
+        else:
+            cursor = connection.execute(
+                "INSERT INTO warehouses (name, location, created_at) VALUES (?, ?, ?)",
+                ("FreshTrack Demo Warehouse", "Hyderabad, Telangana, India", now)
+            )
+            warehouse_id = cursor.lastrowid
+
+        for (name, category, unit, retail_price, description, rating,
+             rating_count, stock, demo_market_rate_per_kg) in sample_products:
+            existing = connection.execute(
+                """SELECT id FROM products
+                   WHERE LOWER(name) = LOWER(?) AND farmer_id IS NULL
+                   LIMIT 1""",
+                (name,)
+            ).fetchone()
+
+            if existing:
+                product_id = existing["id"]
+            else:
+                cursor = connection.execute(
+                    """INSERT INTO products
+                       (name, category, unit, price, image, description,
+                        rating, rating_count, created_at)
+                       VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)""",
+                    (name, category, unit, retail_price, description,
+                     rating, rating_count, now)
+                )
+                product_id = cursor.lastrowid
+                inserted += 1
+
+            stock_exists = connection.execute(
+                """SELECT id FROM inventory
+                   WHERE warehouse_id = ? AND product_id = ? LIMIT 1""",
+                (warehouse_id, product_id)
+            ).fetchone()
+            if not stock_exists:
+                connection.execute(
+                    """INSERT INTO inventory
+                       (warehouse_id, product_id, quantity, reserved_quantity, updated_at)
+                       VALUES (?, ?, ?, 0, ?)""",
+                    (warehouse_id, product_id, stock, now)
+                )
+
+            # Seed one demo mandi rate only when no rate exists for this product.
+            # The market-rate API can later replace/append real sourced records.
+            if unit == "kg" and demo_market_rate_per_kg is not None:
+                rate_exists = connection.execute(
+                    "SELECT id FROM market_rate_details WHERE product_id = ? LIMIT 1",
+                    (product_id,)
+                ).fetchone()
+                if not rate_exists:
+                    rate_per_kg = float(demo_market_rate_per_kg)
+                    connection.execute(
+                        """INSERT INTO market_rate_details
+                           (product_id, commodity, state, district, market,
+                            min_price, max_price, modal_price, price_per_kg,
+                            arrival_date, source, fetched_at)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        (
+                            product_id, name, "Telangana", "Hyderabad",
+                            "FreshTrack Demo Market",
+                            round(rate_per_kg * 95, 2),
+                            round(rate_per_kg * 105, 2),
+                            round(rate_per_kg * 100, 2),
+                            rate_per_kg, today,
+                            "FreshTrack Demo Seed (illustrative)", now
+                        )
+                    )
+                    rates_inserted += 1
+
+        connection.commit()
+
+    logger.info(
+        "Demo catalogue ready: %s products and %s illustrative market rates inserted.",
+        inserted, rates_inserted
+    )
+
+
+# ==================================================
 # DEFAULT ADMIN ACCOUNT
 # ==================================================
 
 def create_default_admin():
-    admin_email = os.getenv("ADMIN_EMAIL", "admin@freshtrack.com").strip().lower()
+    admin_email = os.getenv(
+        "ADMIN_EMAIL",
+        "admin@freshtrack.com"
+    ).strip().lower()
+
     admin_password = os.getenv("ADMIN_PASSWORD")
 
     if not admin_password:
-        logger.warning("ADMIN_PASSWORD is not configured.")
+        logger.warning(
+            "ADMIN_PASSWORD is not configured. "
+            "Create the admin account manually or configure .env."
+        )
         return
 
-    if query_one("SELECT id FROM users WHERE email = ?", (admin_email,)):
+    existing = query_one(
+        "SELECT id FROM users WHERE email = ?",
+        (admin_email,)
+    )
+
+    if existing:
         return
 
     execute_sql(
         """
-        INSERT INTO users (name, email, password, role, created_at)
+        INSERT INTO users
+        (name, email, password, role, created_at)
         VALUES (?, ?, ?, ?, ?)
         """,
         (
@@ -494,6 +665,7 @@ def create_default_admin():
             datetime.now().isoformat()
         )
     )
+
     logger.info("Default admin account created.")
 
 
@@ -508,14 +680,20 @@ def read_request_data():
 
 
 def success_response(message, data=None, status=200):
-    response = {"success": True, "message": message}
+    response = {
+        "success": True,
+        "message": message
+    }
     if data is not None:
         response["data"] = data
     return jsonify(response), status
 
 
 def error_response(message, status=400):
-    return jsonify({"success": False, "message": message}), status
+    return jsonify({
+        "success": False,
+        "message": message
+    }), status
 
 
 def current_user():
@@ -523,7 +701,11 @@ def current_user():
     if not user_id:
         return None
     return query_one(
-        "SELECT id, name, email, phone, role, region FROM users WHERE id = ?",
+        """
+        SELECT id, name, email, phone, role, region
+        FROM users
+        WHERE id = ?
+        """,
         (user_id,)
     )
 
@@ -610,20 +792,17 @@ def send_email(to_email, subject, body):
 
 @app.route("/", methods=["GET"])
 def index():
-    try:
-        latest_rates = query_all(
-            """
-            SELECT product_id, commodity, market, modal_price, arrival_date
+    latest_rates = query_all(
+        """
+        SELECT product_id, commodity, market, modal_price, arrival_date
+        FROM market_rate_details
+        WHERE (product_id, id) IN (
+            SELECT product_id, MAX(id)
             FROM market_rate_details
-            WHERE (product_id, id) IN (
-                SELECT product_id, MAX(id)
-                FROM market_rate_details
-                GROUP BY product_id
-            )
-            """
+            GROUP BY product_id
         )
-    except sqlite3.OperationalError:
-        latest_rates = []
+        """
+    )
     rate_map = {item["product_id"]: item for item in latest_rates}
     return render_template("index.html", market_rates=rate_map)
 
@@ -652,9 +831,10 @@ def register():
         flash("Password must contain at least 8 characters.", "error")
         return redirect(url_for("register"))
 
-    if session.get("verified_email") != email:
+    # The email must be verified in this browser session before account creation.
+    if session.get("email_verified") != email:
         if request.is_json:
-            return error_response("Please verify your email address before registration.", 403)
+            return error_response("Please verify your email address first.", 400)
         flash("Please verify your email address first.", "error")
         return redirect(url_for("register"))
 
@@ -681,15 +861,15 @@ def register():
                 datetime.now().isoformat()
             )
         )
-        session.pop("verified_email", None)
-        session.pop("pending_email_otp", None)
-        session.pop("otp_last_sent_at", None)
-        session.pop("otp_last_sent_email", None)
         send_email(
             email,
             "Welcome to FreshTrack",
             f"Hello {name},\n\nYour FreshTrack account has been created."
         )
+        session.pop("email_verified", None)
+        session.pop("pending_email_otp", None)
+        session.pop("otp_last_sent_at", None)
+        session.pop("otp_last_sent_email", None)
         if request.is_json:
             return success_response("Registration successful.", status=201)
         flash("Registration successful. Please log in.", "success")
@@ -712,12 +892,11 @@ def farmer_register():
     if request.method == "GET":
         return render_template("farmer_register.html")
 
-    data = read_request_data()
-    name = str(data.get("name", "")).strip()
-    email = str(data.get("email", "")).strip().lower()
-    phone = str(data.get("phone", "")).strip()
-    password = str(data.get("password", ""))
-    region = str(data.get("region", "")).strip()
+    name = request.form.get("name", "").strip()
+    email = request.form.get("email", "").strip().lower()
+    phone = request.form.get("phone", "").strip()
+    password = request.form.get("password", "")
+    region = request.form.get("region", "").strip()
 
     if not name or not email or not password:
         flash("Please complete all required fields.", "error")
@@ -725,12 +904,6 @@ def farmer_register():
 
     if len(password) < 8:
         flash("Password must contain at least 8 characters.", "error")
-        return redirect(url_for("farmer_register"))
-
-    if session.get("verified_email") != email:
-        if request.is_json:
-            return error_response("Please verify your email address before registration.", 403)
-        flash("Please verify your email address first.", "error")
         return redirect(url_for("farmer_register"))
 
     if query_one("SELECT id FROM users WHERE email = ?", (email,)):
@@ -754,10 +927,6 @@ def farmer_register():
                 datetime.now().isoformat()
             )
         )
-        session.pop("verified_email", None)
-        session.pop("pending_email_otp", None)
-        session.pop("otp_last_sent_at", None)
-        session.pop("otp_last_sent_email", None)
         send_email(
             email,
             "FreshTrack Farmer Registration",
@@ -821,7 +990,10 @@ def admin_login():
     email = request.form.get("email", "").strip().lower()
     password = request.form.get("password", "")
 
-    user = query_one("SELECT * FROM users WHERE email = ? AND role = 'admin'", (email,))
+    user = query_one(
+        "SELECT * FROM users WHERE email = ? AND role = 'admin'",
+        (email,)
+    )
     if not user or not check_password_hash(user["password"], password):
         flash("Invalid admin email or password.", "error")
         return redirect(url_for("admin_login"))
@@ -905,7 +1077,7 @@ def admin_dashboard():
 
 
 # ==================================================
-# GMAIL EMAIL OTP ROUTES (EMAIL ONLY)
+# GMAIL EMAIL OTP ROUTES
 # ==================================================
 
 @app.post("/send-otp")
@@ -916,6 +1088,8 @@ def send_otp():
     if not email or "@" not in email or len(email) > 254:
         return jsonify({"success": False, "message": "Enter a valid email address."}), 400
 
+    # Basic session-based resend cooldown. A production deployment should also
+    # apply rate limiting by IP/account using a shared server-side store.
     previous_email = session.get("otp_last_sent_email")
     previous_time = float(session.get("otp_last_sent_at", 0) or 0)
     remaining = OTP_RESEND_COOLDOWN - (time.time() - previous_time)
@@ -926,33 +1100,36 @@ def send_otp():
         }), 429
 
     otp = f"{secrets.randbelow(10 ** OTP_LENGTH):0{OTP_LENGTH}d}"
-    otp_hash = hashlib.sha256(otp.encode("utf-8")).hexdigest()
-
-    subject = "FreshTrack Email Verification OTP"
+    subject = "FreshTrack email verification code"
     body = (
-        f"Hello,\n\n"
-        f"Your FreshTrack email verification code is: {otp}\n"
-        f"This OTP expires in 5 minutes.\n"
-        f"Do not share this code with anyone."
+        f"Your FreshTrack verification code is: {otp}\n\n"
+        f"This code expires in 5 minutes.\n"
+        "Do not share this code with anyone. If you did not request it, "
+        "you can ignore this email."
     )
 
     if not send_email(email, subject, body):
         return jsonify({
             "success": False,
-            "message": "Could not send verification email. Check Gmail SMTP settings."
+            "message": "Could not send the verification email. Check your Gmail SMTP settings."
         }), 503
 
-    session.pop("verified_email", None)
+    # Store only a SHA-256 digest, not the plain OTP. Flask's default session
+    # is client-side signed; for production, move OTP state to Redis/database.
+    session.pop("email_verified", None)
     session["pending_email_otp"] = {
         "email": email,
-        "otp_hash": otp_hash,
+        "code_hash": hashlib.sha256(otp.encode("utf-8")).hexdigest(),
         "expires_at": time.time() + OTP_TTL_SECONDS,
         "attempts": 0
     }
     session["otp_last_sent_email"] = email
     session["otp_last_sent_at"] = time.time()
 
-    return jsonify({"success": True, "message": "Verification OTP sent to your email."}), 200
+    return jsonify({
+        "success": True,
+        "message": "Verification OTP sent to your email address."
+    }), 200
 
 
 @app.post("/verify-otp")
@@ -965,8 +1142,11 @@ def verify_otp():
         return jsonify({"success": False, "message": "Enter a valid 6-digit OTP."}), 400
 
     record = session.get("pending_email_otp")
-    if not record or record.get("email") != email:
-        return jsonify({"success": False, "message": "Request an OTP for this email first."}), 400
+    if not record:
+        return jsonify({"success": False, "message": "Request an OTP first."}), 400
+
+    if record.get("email") != email:
+        return jsonify({"success": False, "message": "The email does not match the OTP request."}), 400
 
     if time.time() > float(record.get("expires_at", 0)):
         session.pop("pending_email_otp", None)
@@ -978,20 +1158,25 @@ def verify_otp():
         return jsonify({"success": False, "message": "Too many incorrect attempts. Request a new OTP."}), 429
 
     submitted_hash = hashlib.sha256(code.encode("utf-8")).hexdigest()
-    expected_hash = str(record.get("otp_hash", ""))
+    expected_hash = str(record.get("code_hash", ""))
 
-    if not hmac.compare_digest(submitted_hash, expected_hash):
+    if not secrets.compare_digest(submitted_hash, expected_hash):
         record["attempts"] = attempts + 1
         session["pending_email_otp"] = record
         remaining_attempts = OTP_MAX_ATTEMPTS - (attempts + 1)
         return jsonify({
             "success": False,
-            "message": f"Invalid OTP. {remaining_attempts} attempt(s) remaining."
+            "message": f"Incorrect OTP. {remaining_attempts} attempt(s) remaining."
         }), 400
 
-    session["verified_email"] = email
+    session["email_verified"] = email
     session.pop("pending_email_otp", None)
-    return jsonify({"success": True, "message": "Email verified successfully.", "email": email}), 200
+
+    return jsonify({
+        "success": True,
+        "message": "Email verified successfully.",
+        "email": email
+    }), 200
 
 
 # ==================================================
@@ -1001,7 +1186,8 @@ def verify_otp():
 def allowed_image(filename):
     if not filename or "." not in filename:
         return False
-    return filename.rsplit(".", 1)[1].lower() in ALLOWED_IMAGE_EXTENSIONS
+    extension = filename.rsplit(".", 1)[1].lower()
+    return extension in ALLOWED_IMAGE_EXTENSIONS
 
 
 def save_product_image(file):
@@ -1040,6 +1226,8 @@ def build_product_response(product):
         "description": row.get("description"),
         "farmer_id": row.get("farmer_id"),
         "farmer_name": row.get("farmer_name"),
+        "rating": row.get("rating", 0),
+        "rating_count": row.get("rating_count", 0),
         "created_at": row.get("created_at")
     }
 
@@ -1099,15 +1287,23 @@ def get_products():
 
         params = []
         if search:
-            sql += " AND (p.name LIKE ? OR p.category LIKE ? OR p.description LIKE ?)"
+            sql += """
+                AND (
+                    p.name LIKE ?
+                    OR p.category LIKE ?
+                    OR p.description LIKE ?
+                )
+            """
             keyword = f"%{search}%"
             params.extend([keyword, keyword, keyword])
+
         if category and category.lower() != "all":
             sql += " AND p.category = ?"
             params.append(category)
-        sql += " ORDER BY p.id DESC"
 
+        sql += " ORDER BY p.id DESC"
         products = query_all(sql, tuple(params))
+
         return jsonify({
             "success": True,
             "count": len(products),
@@ -1207,7 +1403,10 @@ def farmer_delete_product(product_id):
         return error_response("This product has order history and cannot be deleted.")
 
     execute_sql("DELETE FROM cart WHERE product_id = ?", (product_id,))
-    execute_sql("DELETE FROM products WHERE id = ? AND farmer_id = ?", (product_id, user["id"]))
+    execute_sql(
+        "DELETE FROM products WHERE id = ? AND farmer_id = ?",
+        (product_id, user["id"])
+    )
     return success_response("Product deleted successfully.")
 
 
@@ -1393,7 +1592,10 @@ def cart_item_by_product(product_id):
         return error_response("Only customers can modify the cart.", 403)
 
     if request.method == "DELETE":
-        execute_sql("DELETE FROM cart WHERE buyer_id = ? AND product_id = ?", (user["id"], product_id))
+        execute_sql(
+            "DELETE FROM cart WHERE buyer_id = ? AND product_id = ?",
+            (user["id"], product_id)
+        )
         return success_response("Item removed from cart.")
 
     data = read_request_data()
@@ -1403,10 +1605,16 @@ def cart_item_by_product(product_id):
         return error_response("Invalid quantity.")
 
     if quantity <= 0:
-        execute_sql("DELETE FROM cart WHERE buyer_id = ? AND product_id = ?", (user["id"], product_id))
+        execute_sql(
+            "DELETE FROM cart WHERE buyer_id = ? AND product_id = ?",
+            (user["id"], product_id)
+        )
         return success_response("Item removed from cart.")
 
-    execute_sql("UPDATE cart SET quantity = ? WHERE buyer_id = ? AND product_id = ?", (quantity, user["id"], product_id))
+    execute_sql(
+        "UPDATE cart SET quantity = ? WHERE buyer_id = ? AND product_id = ?",
+        (quantity, user["id"], product_id)
+    )
     return success_response("Cart updated successfully.")
 
 
@@ -1443,7 +1651,10 @@ def update_cart():
     if quantity <= 0:
         return error_response("Quantity must be greater than zero.")
 
-    execute_sql("UPDATE cart SET quantity = ? WHERE id = ? AND buyer_id = ?", (quantity, cart_id, user["id"]))
+    execute_sql(
+        "UPDATE cart SET quantity = ? WHERE id = ? AND buyer_id = ?",
+        (quantity, cart_id, user["id"])
+    )
     return success_response("Cart updated successfully.")
 
 
@@ -1451,7 +1662,10 @@ def update_cart():
 @login_required
 def remove_cart_item(cart_id):
     user = current_user()
-    execute_sql("DELETE FROM cart WHERE id = ? AND buyer_id = ?", (cart_id, user["id"]))
+    execute_sql(
+        "DELETE FROM cart WHERE id = ? AND buyer_id = ?",
+        (cart_id, user["id"])
+    )
     return success_response("Cart item removed.")
 
 
@@ -1537,7 +1751,11 @@ def orders_collection():
                 "Thank you for using FreshTrack."
             )
         )
-        return jsonify({"success": True, "message": "Order placed successfully.", "order_ids": created_orders}), 201
+        return jsonify({
+            "success": True,
+            "message": "Order placed successfully.",
+            "order_ids": created_orders
+        }), 201
     except Exception:
         logger.exception("Order placement failed.")
         return error_response("Unable to place order.", 500)
@@ -1652,7 +1870,10 @@ def admin_update_inventory():
     )
     now = datetime.now().isoformat()
     if existing:
-        execute_sql("UPDATE inventory SET quantity = ?, updated_at = ? WHERE id = ?", (quantity, now, existing["id"]))
+        execute_sql(
+            "UPDATE inventory SET quantity = ?, updated_at = ? WHERE id = ?",
+            (quantity, now, existing["id"])
+        )
     else:
         execute_sql(
             """
@@ -1680,7 +1901,10 @@ def admin_add_warehouse():
     if not name or not location:
         return error_response("Warehouse name and location are required.")
 
-    warehouse_id = execute_sql("INSERT INTO warehouses (name, location) VALUES (?, ?)", (name, location))
+    warehouse_id = execute_sql(
+        "INSERT INTO warehouses (name, location) VALUES (?, ?)",
+        (name, location)
+    )
     return jsonify({"success": True, "message": "Warehouse created.", "warehouse_id": warehouse_id}), 201
 
 
@@ -1699,6 +1923,7 @@ def get_market_service():
 
 @app.route("/api/market-rates", methods=["GET"])
 def get_public_market_rates():
+    """Return market rates for public product/market-rate displays."""
     try:
         limit = request.args.get("limit", default=100, type=int)
         limit = max(1, min(limit or 100, 200))
@@ -1742,13 +1967,23 @@ def get_public_market_rates():
 def market_price_status():
     try:
         with get_db() as connection:
-            market_count = connection.execute("SELECT COUNT(*) FROM market_rate_details").fetchone()[0]
-            latest_sync = connection.execute("SELECT * FROM market_rate_sync ORDER BY id DESC LIMIT 1").fetchone()
-            latest_market_date = connection.execute("SELECT MAX(arrival_date) FROM market_rate_details").fetchone()[0]
-            latest_fetch = connection.execute("SELECT MAX(fetched_at) FROM market_rate_details").fetchone()[0]
+            market_count = connection.execute(
+                "SELECT COUNT(*) FROM market_rate_details"
+            ).fetchone()[0]
+            latest_sync = connection.execute(
+                "SELECT * FROM market_rate_sync ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            latest_market_date = connection.execute(
+                "SELECT MAX(arrival_date) FROM market_rate_details"
+            ).fetchone()[0]
+            latest_fetch = connection.execute(
+                "SELECT MAX(fetched_at) FROM market_rate_details"
+            ).fetchone()[0]
             recent_prices = [
                 dict(row)
-                for row in connection.execute("SELECT * FROM market_rate_details ORDER BY id DESC LIMIT 50").fetchall()
+                for row in connection.execute(
+                    "SELECT * FROM market_rate_details ORDER BY id DESC LIMIT 50"
+                ).fetchall()
             ]
 
         return jsonify({
@@ -1785,7 +2020,10 @@ def admin_market_sync():
 
     sync_function = getattr(service, "synchronize_market_prices", None)
     if not callable(sync_function):
-        return error_response("synchronize_market_prices() was not found in services.market_api_service.", 503)
+        return error_response(
+            "synchronize_market_prices() was not found in services.market_api_service.",
+            503
+        )
 
     try:
         result = sync_function()
@@ -1964,6 +2202,7 @@ def health():
     try:
         with get_db() as connection:
             connection.execute("SELECT 1")
+
         return jsonify({
             "success": True,
             "application": "FreshTrack",
@@ -1987,23 +2226,13 @@ def initialize_app():
     logger.info("Starting FreshTrack.")
     initialize_database(run_integrity_check=True)
     initialize_product_features(run_integrity_check=False)
+    seed_sample_products()
     logger.info("FreshTrack initialization completed.")
 
 
-def ensure_database_ready():
-    try:
-        initialize_app()
-    except FileNotFoundError:
-        logger.warning("Database not found; creating initial SQLite schema at %s", DATABASE_PATH)
-        DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        initialize_database(run_integrity_check=False)
-        initialize_product_features(run_integrity_check=False)
-
-
-ensure_database_ready()
-
-
 if __name__ == "__main__":
+    initialize_app()
+
     port = int(os.getenv("PORT", "5000"))
     debug_mode = os.getenv("FLASK_DEBUG", "false").lower() == "true"
 
