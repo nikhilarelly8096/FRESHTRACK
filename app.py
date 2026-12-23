@@ -2040,14 +2040,112 @@ def health():
         }), 503
 
 
+
+def seed_sample_data():
+    """
+    Insert sample products only when the products table is empty.
+    Never modifies or deletes existing products.
+    """
+
+    sample_products = [
+        # FRUITS
+        ("Apple", "fruits", "kg", 150.0,
+         "https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=600",
+         "Fresh apples"),
+
+        ("Banana", "fruits", "dozen", 60.0,
+         "https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=600",
+         "Fresh bananas"),
+
+        ("Mango", "fruits", "kg", 100.0,
+         "https://images.unsplash.com/photo-1553279768-865429fa0078?w=600",
+         "Fresh mangoes"),
+
+        ("Orange", "fruits", "kg", 80.0,
+         "https://images.unsplash.com/photo-1547514701-42782101795e?w=600",
+         "Fresh oranges"),
+
+        # VEGETABLES
+        ("Tomato", "vegetables", "kg", 40.0,
+         "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=600",
+         "Fresh tomatoes"),
+
+        ("Potato", "vegetables", "kg", 35.0,
+         "https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=600",
+         "Fresh potatoes"),
+
+        ("Onion", "vegetables", "kg", 45.0,
+         "https://images.unsplash.com/photo-1508747703725-719777637510?w=600",
+         "Fresh onions"),
+
+        ("Carrot", "vegetables", "kg", 50.0,
+         "https://images.unsplash.com/photo-1445282768818-728615cc910a?w=600",
+         "Fresh carrots"),
+
+        # LEAFY GREENS
+        ("Spinach", "leafy", "bunch", 20.0,
+         "https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=600",
+         "Fresh spinach"),
+
+        ("Coriander", "leafy", "bunch", 15.0,
+         "https://images.unsplash.com/photo-1588879460618-9240e6d7e6b4?w=600",
+         "Fresh coriander leaves"),
+
+        ("Mint", "leafy", "bunch", 15.0,
+         "https://images.unsplash.com/photo-1628557044797-f21a177c37ec?w=600",
+         "Fresh mint leaves"),
+    ]
+
+    with get_db() as connection:
+        count = connection.execute(
+            "SELECT COUNT(*) FROM products"
+        ).fetchone()[0]
+
+        if count > 0:
+            logger.info(
+                "Sample seeding skipped. Products already exist: %s",
+                count
+            )
+            return
+
+        now = datetime.now().isoformat()
+
+        connection.executemany(
+            """
+            INSERT INTO products
+            (name, category, unit, price, image, description, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (*product, now)
+                for product in sample_products
+            ]
+        )
+
+        connection.commit()
+
+        logger.info(
+            "Successfully seeded %s sample products.",
+            len(sample_products)
+        )
+
+
+
 # ==================================================
 # INITIALIZE & RUN
 # ==================================================
 
+
 def initialize_app():
     logger.info("Starting FreshTrack.")
+
     initialize_database(run_integrity_check=True)
+
     initialize_product_features(run_integrity_check=False)
+
+    # Automatically insert sample products if the table is empty.
+    seed_sample_data()
+
     logger.info("FreshTrack initialization completed.")
 
 
