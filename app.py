@@ -3,7 +3,7 @@ import sqlite3
 import logging
 import secrets
 import smtplib
-import random
+import hashlib
 import time
 from pathlib import Path
 from datetime import datetime, timedelta
@@ -20,7 +20,6 @@ from werkzeug.security import (
     check_password_hash
 )
 from werkzeug.utils import secure_filename
-from twilio.rest import Client
 
 # ==================================================
 # CONFIGURATION
@@ -65,19 +64,13 @@ ALLOWED_IMAGE_EXTENSIONS = {
 }
 
 # ==================================================
-# TWILIO SMS / OTP CONFIG
+# EMAIL OTP CONFIGURATION
 # ==================================================
 
-ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID")
-AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN")
-TWILIO_PHONE = os.getenv("TWILIO_PHONE_NUMBER")
-OTP_TTL_SECONDS = 300
-
-
-def get_twilio_client():
-    if ACCOUNT_SID and AUTH_TOKEN:
-        return Client(ACCOUNT_SID, AUTH_TOKEN)
-    return None
+OTP_TTL_SECONDS = 300          # OTP expires after 5 minutes
+OTP_MAX_ATTEMPTS = 5           # Maximum verification attempts
+OTP_RESEND_COOLDOWN = 30       # Minimum seconds between sends
+OTP_LENGTH = 6
 
 # ==================================================
 # OPTIONAL SOCKET.IO
@@ -684,7 +677,6 @@ def index():
     return render_template("index.html", market_rates=rate_map)
 
 
-
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "GET":
@@ -697,12 +689,6 @@ def register():
     password = str(data.get("password", ""))
     region = str(data.get("region", "")).strip()
 
-    if session.get("phone_verified") != phone:
-        if request.is_json:
-            return error_response("Please verify your phone number via OTP first.", 400)
-        flash("Please verify your phone number via OTP first.", "error")
-        return redirect(url_for("register"))
-
     if not name or not email or not password:
         if request.is_json:
             return error_response("Please complete all required fields.")
@@ -713,6 +699,13 @@ def register():
         if request.is_json:
             return error_response("Password must contain at least 8 characters.")
         flash("Password must contain at least 8 characters.", "error")
+        return redirect(url_for("register"))
+
+    # The email must be verified in this browser session before account creation.
+    if session.get("email_verified") != email:
+        if request.is_json:
+            return error_response("Please verify your email address first.", 400)
+        flash("Please verify your email address first.", "error")
         return redirect(url_for("register"))
 
     if query_one("SELECT id FROM users WHERE email = ?", (email,)):
@@ -738,12 +731,15 @@ def register():
                 datetime.now().isoformat()
             )
         )
-        session.pop("phone_verified", None)
         send_email(
             email,
             "Welcome to FreshTrack",
             f"Hello {name},\n\nYour FreshTrack account has been created."
         )
+        session.pop("email_verified", None)
+        session.pop("pending_email_otp", None)
+        session.pop("otp_last_sent_at", None)
+        session.pop("otp_last_sent_email", None)
         if request.is_json:
             return success_response("Registration successful.", status=201)
         flash("Registration successful. Please log in.", "success")
@@ -759,7 +755,6 @@ def register():
             return error_response("Registration failed. Please try again.", 500)
         flash("Registration failed. Please try again.", "error")
         return redirect(url_for("register"))
-
 
 
 @app.route("/farmer/register", methods=["GET", "POST"])
@@ -952,59 +947,106 @@ def admin_dashboard():
 
 
 # ==================================================
-# TWILIO OTP ROUTES
+# GMAIL EMAIL OTP ROUTES
 # ==================================================
 
 @app.post("/send-otp")
 def send_otp():
-    data = request.get_json(silent=True) or {}
-    phone = (data.get("phone") or "").strip()
+    data = read_request_data()
+    email = str(data.get("email", "")).strip().lower()
 
-    if not phone.startswith("+"):
-        return jsonify({"error": "Use E.164 format, e.g. +919876543210"}), 400
+    if not email or "@" not in email or len(email) > 254:
+        return jsonify({"success": False, "message": "Enter a valid email address."}), 400
 
-    otp = f"{random.randint(100000, 999999)}"
-    session["pending_otp"] = {
-        "phone": phone,
-        "code": otp,
+    # Basic session-based resend cooldown. A production deployment should also
+    # apply rate limiting by IP/account using a shared server-side store.
+    previous_email = session.get("otp_last_sent_email")
+    previous_time = float(session.get("otp_last_sent_at", 0) or 0)
+    remaining = OTP_RESEND_COOLDOWN - (time.time() - previous_time)
+    if previous_email == email and remaining > 0:
+        return jsonify({
+            "success": False,
+            "message": f"Please wait {int(remaining) + 1} seconds before requesting another OTP."
+        }), 429
+
+    otp = f"{secrets.randbelow(10 ** OTP_LENGTH):0{OTP_LENGTH}d}"
+    subject = "FreshTrack email verification code"
+    body = (
+        f"Your FreshTrack verification code is: {otp}\n\n"
+        f"This code expires in 5 minutes.\n"
+        "Do not share this code with anyone. If you did not request it, "
+        "you can ignore this email."
+    )
+
+    if not send_email(email, subject, body):
+        return jsonify({
+            "success": False,
+            "message": "Could not send the verification email. Check your Gmail SMTP settings."
+        }), 503
+
+    # Store only a SHA-256 digest, not the plain OTP. Flask's default session
+    # is client-side signed; for production, move OTP state to Redis/database.
+    session.pop("email_verified", None)
+    session["pending_email_otp"] = {
+        "email": email,
+        "code_hash": hashlib.sha256(otp.encode("utf-8")).hexdigest(),
         "expires_at": time.time() + OTP_TTL_SECONDS,
+        "attempts": 0
     }
+    session["otp_last_sent_email"] = email
+    session["otp_last_sent_at"] = time.time()
 
-    client = get_twilio_client()
-    if client and TWILIO_PHONE:
-        try:
-            message = client.messages.create(
-                body=f"Your FreshTrack verification code is {otp}",
-                from_=TWILIO_PHONE,
-                to=phone,
-            )
-            return jsonify({"status": "sent", "sid": message.sid})
-        except Exception as exc:
-            return jsonify({"error": f"Twilio send failed: {exc}"}), 502
-
-    logger.info("[DEV OTP] %s -> %s", phone, otp)
-    return jsonify({"status": "dev_console_otp", "message": "Check terminal for OTP"})
+    return jsonify({
+        "success": True,
+        "message": "Verification OTP sent to your email address."
+    }), 200
 
 
 @app.post("/verify-otp")
 def verify_otp():
-    data = request.get_json(silent=True) or {}
-    phone = (data.get("phone") or "").strip()
-    code = (data.get("otp") or "").strip()
+    data = read_request_data()
+    email = str(data.get("email", "")).strip().lower()
+    code = str(data.get("otp", "")).strip()
 
-    record = session.get("pending_otp")
+    if not email or not code.isdigit() or len(code) != OTP_LENGTH:
+        return jsonify({"success": False, "message": "Enter a valid 6-digit OTP."}), 400
+
+    record = session.get("pending_email_otp")
     if not record:
-        return jsonify({"error": "No OTP requested"}), 400
+        return jsonify({"success": False, "message": "Request an OTP first."}), 400
 
-    if time.time() > record["expires_at"]:
-        session.pop("pending_otp", None)
-        return jsonify({"error": "OTP expired"}), 400
+    if record.get("email") != email:
+        return jsonify({"success": False, "message": "The email does not match the OTP request."}), 400
 
-    if record["phone"] != phone or record["code"] != code:
-        return jsonify({"error": "Invalid OTP"}), 400
+    if time.time() > float(record.get("expires_at", 0)):
+        session.pop("pending_email_otp", None)
+        return jsonify({"success": False, "message": "OTP expired. Please request a new one."}), 400
 
-    session.pop("pending_otp", None)
-    return jsonify({"status": "verified", "phone": phone})
+    attempts = int(record.get("attempts", 0))
+    if attempts >= OTP_MAX_ATTEMPTS:
+        session.pop("pending_email_otp", None)
+        return jsonify({"success": False, "message": "Too many incorrect attempts. Request a new OTP."}), 429
+
+    submitted_hash = hashlib.sha256(code.encode("utf-8")).hexdigest()
+    expected_hash = str(record.get("code_hash", ""))
+
+    if not secrets.compare_digest(submitted_hash, expected_hash):
+        record["attempts"] = attempts + 1
+        session["pending_email_otp"] = record
+        remaining_attempts = OTP_MAX_ATTEMPTS - (attempts + 1)
+        return jsonify({
+            "success": False,
+            "message": f"Incorrect OTP. {remaining_attempts} attempt(s) remaining."
+        }), 400
+
+    session["email_verified"] = email
+    session.pop("pending_email_otp", None)
+
+    return jsonify({
+        "success": True,
+        "message": "Email verified successfully.",
+        "email": email
+    }), 200
 
 
 # ==================================================
@@ -1749,20 +1791,28 @@ def get_market_service():
 
 @app.route("/api/market-rates", methods=["GET"])
 def get_public_market_rates():
-    """Return market-rate records for public product/market displays."""
+    """Return market rates for public product/market-rate displays."""
     try:
         limit = request.args.get("limit", default=100, type=int)
         limit = max(1, min(limit or 100, 200))
 
-        filters = []
-        params = []
-        for field in ("commodity", "state", "district"):
-            value = request.args.get(field, "").strip()
-            if value:
-                filters.append(f"{field} LIKE ?")
-                params.append(f"%{value}%")
+        commodity = request.args.get("commodity", "").strip()
+        state = request.args.get("state", "").strip()
+        district = request.args.get("district", "").strip()
 
-        where_clause = " WHERE " + " AND ".join(filters) if filters else ""
+        conditions = []
+        params = []
+        if commodity:
+            conditions.append("commodity LIKE ?")
+            params.append(f"%{commodity}%")
+        if state:
+            conditions.append("state LIKE ?")
+            params.append(f"%{state}%")
+        if district:
+            conditions.append("district LIKE ?")
+            params.append(f"%{district}%")
+
+        where_clause = " WHERE " + " AND ".join(conditions) if conditions else ""
         sql = f"""
             SELECT id, product_id, commodity, state, district, market,
                    min_price, max_price, modal_price, price_per_kg,
@@ -1774,11 +1824,7 @@ def get_public_market_rates():
         """
         params.append(limit)
         prices = query_all(sql, tuple(params))
-        return jsonify({
-            "success": True,
-            "count": len(prices),
-            "prices": prices
-        })
+        return jsonify({"success": True, "count": len(prices), "prices": prices})
     except Exception:
         logger.exception("Public market rate retrieval failed.")
         return error_response("Unable to retrieve market rates.", 500)
@@ -2040,133 +2086,20 @@ def health():
         }), 503
 
 
-
-def seed_sample_data():
-    """
-    Insert sample products only when the products table is empty.
-    Never modifies or deletes existing products.
-    """
-
-    sample_products = [
-        # FRUITS
-        ("Apple", "fruits", "kg", 150.0,
-         "https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=600",
-         "Fresh apples"),
-
-        ("Banana", "fruits", "dozen", 60.0,
-         "https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=600",
-         "Fresh bananas"),
-
-        ("Mango", "fruits", "kg", 100.0,
-         "https://images.unsplash.com/photo-1553279768-865429fa0078?w=600",
-         "Fresh mangoes"),
-
-        ("Orange", "fruits", "kg", 80.0,
-         "https://images.unsplash.com/photo-1547514701-42782101795e?w=600",
-         "Fresh oranges"),
-
-        # VEGETABLES
-        ("Tomato", "vegetables", "kg", 40.0,
-         "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=600",
-         "Fresh tomatoes"),
-
-        ("Potato", "vegetables", "kg", 35.0,
-         "https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=600",
-         "Fresh potatoes"),
-
-        ("Onion", "vegetables", "kg", 45.0,
-         "https://images.unsplash.com/photo-1508747703725-719777637510?w=600",
-         "Fresh onions"),
-
-        ("Carrot", "vegetables", "kg", 50.0,
-         "https://images.unsplash.com/photo-1445282768818-728615cc910a?w=600",
-         "Fresh carrots"),
-
-        # LEAFY GREENS
-        ("Spinach", "leafy", "bunch", 20.0,
-         "https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=600",
-         "Fresh spinach"),
-
-        ("Coriander", "leafy", "bunch", 15.0,
-         "https://images.unsplash.com/photo-1588879460618-9240e6d7e6b4?w=600",
-         "Fresh coriander leaves"),
-
-        ("Mint", "leafy", "bunch", 15.0,
-         "https://images.unsplash.com/photo-1628557044797-f21a177c37ec?w=600",
-         "Fresh mint leaves"),
-    ]
-
-    with get_db() as connection:
-        count = connection.execute(
-            "SELECT COUNT(*) FROM products"
-        ).fetchone()[0]
-
-        if count > 0:
-            logger.info(
-                "Sample seeding skipped. Products already exist: %s",
-                count
-            )
-            return
-
-        now = datetime.now().isoformat()
-
-        connection.executemany(
-            """
-            INSERT INTO products
-            (name, category, unit, price, image, description, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            [
-                (*product, now)
-                for product in sample_products
-            ]
-        )
-
-        connection.commit()
-
-        logger.info(
-            "Successfully seeded %s sample products.",
-            len(sample_products)
-        )
-
-
-
 # ==================================================
 # INITIALIZE & RUN
 # ==================================================
 
-
 def initialize_app():
     logger.info("Starting FreshTrack.")
-
     initialize_database(run_integrity_check=True)
-
     initialize_product_features(run_integrity_check=False)
-
-    # Automatically insert sample products if the table is empty.
-    seed_sample_data()
-
     logger.info("FreshTrack initialization completed.")
 
 
-def ensure_database_ready():
-    try:
-        initialize_app()
-    except FileNotFoundError:
-        logger.warning(
-            "Database not found; creating initial SQLite schema at %s",
-            DATABASE_PATH,
-        )
-        DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        initialize_database(run_integrity_check=False)
-        initialize_product_features(run_integrity_check=False)
-        seed_sample_data()
-
-
-ensure_database_ready()
-
-
 if __name__ == "__main__":
+    initialize_app()
+
     port = int(os.getenv("PORT", "5000"))
     debug_mode = os.getenv("FLASK_DEBUG", "false").lower() == "true"
 
@@ -2176,11 +2109,11 @@ if __name__ == "__main__":
             host="127.0.0.1",
             port=port,
             debug=debug_mode,
-            use_reloader=False,
+            use_reloader=False
         )
     else:
         app.run(
             host="127.0.0.1",
             port=port,
-            debug=debug_mode,
+            debug=debug_mode
         )
