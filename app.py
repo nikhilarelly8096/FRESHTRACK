@@ -2160,6 +2160,7 @@ def ensure_database_ready():
         DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
         initialize_database(run_integrity_check=False)
         initialize_product_features(run_integrity_check=False)
+        seed_sample_data()
 
 
 ensure_database_ready()
