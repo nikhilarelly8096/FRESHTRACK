@@ -2051,9 +2051,23 @@ def initialize_app():
     logger.info("FreshTrack initialization completed.")
 
 
-if __name__ == "__main__":
-    initialize_app()
+def ensure_database_ready():
+    try:
+        initialize_app()
+    except FileNotFoundError:
+        logger.warning(
+            "Database not found; creating initial SQLite schema at %s",
+            DATABASE_PATH,
+        )
+        DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        initialize_database(run_integrity_check=False)
+        initialize_product_features(run_integrity_check=False)
 
+
+ensure_database_ready()
+
+
+if __name__ == "__main__":
     port = int(os.getenv("PORT", "5000"))
     debug_mode = os.getenv("FLASK_DEBUG", "false").lower() == "true"
 
@@ -2063,11 +2077,11 @@ if __name__ == "__main__":
             host="127.0.0.1",
             port=port,
             debug=debug_mode,
-            use_reloader=False
+            use_reloader=False,
         )
     else:
         app.run(
             host="127.0.0.1",
             port=port,
-            debug=debug_mode
+            debug=debug_mode,
         )
