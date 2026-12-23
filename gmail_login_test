@@ -1,0 +1,32 @@
+
+import os
+import smtplib
+from dotenv import load_dotenv
+
+load_dotenv()
+
+EMAIL = os.getenv("MAIL_USERNAME", "").strip()
+PASSWORD = os.getenv("MAIL_PASSWORD", "").replace(" ", "")
+
+try:
+    print("Connecting to Gmail...")
+
+    with smtplib.SMTP_SSL(
+        "smtp.gmail.com",
+        465,
+        timeout=30
+    ) as server:
+
+        print("Connection successful!")
+        server.set_debuglevel(1)
+
+        print("Testing Gmail login...")
+        server.login(EMAIL, PASSWORD)
+
+        print("SUCCESS: Gmail login completed!")
+
+except smtplib.SMTPAuthenticationError:
+    print("FAILED: Gmail rejected the App Password.")
+
+except Exception as error:
+    print("FAILED:", repr(error))

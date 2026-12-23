@@ -1,0 +1,193 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login | FreshTrack</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: #f5faf7;
+        }
+
+        .login-card {
+            width: 100%;
+            max-width: 430px;
+            padding: 38px;
+            background: #fff;
+            border: 1px solid #e5eee8;
+            border-radius: 18px;
+            box-shadow: 0 15px 45px rgba(0, 60, 30, .08);
+        }
+
+        .logo {
+            text-align: center;
+            color: #087443;
+            font-size: 29px;
+            font-weight: 800;
+            margin-bottom: 28px;
+        }
+
+        .logo span {
+            color: #8dbd9e;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 23px;
+            color: #172b20;
+            margin-bottom: 9px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #758078;
+            font-size: 14px;
+            line-height: 1.6;
+            margin-bottom: 26px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 700;
+            color: #34443a;
+            margin-bottom: 8px;
+        }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            border: 1px solid #dce6df;
+            border-radius: 9px;
+            margin-bottom: 19px;
+            font-size: 14px;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #159957;
+            box-shadow: 0 0 0 3px rgba(21,153,87,.1);
+        }
+
+        button {
+            width: 100%;
+            border: 0;
+            border-radius: 9px;
+            padding: 14px;
+            background: #159957;
+            color: white;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #087443;
+        }
+
+        .message {
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 13px;
+            background: #fff0f0;
+            color: #b42318;
+        }
+
+        .message.success {
+            background: #e9f8ef;
+            color: #087443;
+        }
+
+        .links {
+            text-align: center;
+            margin-top: 23px;
+            font-size: 13px;
+            line-height: 2.2;
+        }
+
+        a {
+            color: #087443;
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .security-note {
+            text-align: center;
+            color: #89958d;
+            font-size: 11px;
+            margin-top: 22px;
+        }
+    </style>
+</head>
+
+<body>
+    <main class="login-card">
+        <div class="logo">Fresh<span>Track</span></div>
+
+        <h1>Administrator Login</h1>
+        <p class="subtitle">
+            Sign in to manage products, inventory, orders and deliveries.
+        </p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="message {{ 'success' if category == 'success' else '' }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endwith %}
+
+        <form method="POST" action="{{ url_for('admin_login') }}">
+            <label for="email">Administrator Email</label>
+            <input
+                type="email"
+                id="email"
+                name="email"
+                placeholder="Enter administrator email"
+                autocomplete="username"
+                required
+            >
+
+            <label for="password">Password</label>
+            <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+                required
+            >
+
+            <button type="submit">Sign In to Admin Dashboard</button>
+        </form>
+
+        <div class="links">
+            <p><a href="{{ url_for('login') }}">Customer Login</a></p>
+            <p><a href="{{ url_for('index') }}">Back to Home</a></p>
+        </div>
+
+        <div class="security-note">
+            Authorized administrators only.
+        </div>
+    </main>
+</body>
+</html>
