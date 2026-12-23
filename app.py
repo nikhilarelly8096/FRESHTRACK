@@ -104,6 +104,27 @@ def get_db():
     return connection
 
 
+# ADD THIS FUNCTION BELOW get_db()
+def ensure_market_rate_table(connection):
+    """Create the market-rate table if it is missing."""
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS market_rate_details (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id INTEGER,
+            commodity TEXT,
+            state TEXT,
+            district TEXT,
+            market TEXT,
+            min_price REAL,
+            max_price REAL,
+            modal_price REAL,
+            price_per_kg REAL,
+            arrival_date TEXT,
+            source TEXT,
+            fetched_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
 def check_database():
     """
     Validate the existing SQLite database before any schema migration.
@@ -226,8 +247,12 @@ def initialize_database(run_integrity_check=True):
     if run_integrity_check:
         check_database()
 
-    with get_db() as connection:
-        connection.executescript(
+        with get_db() as connection:
+
+    # Ensure market-rate table exists
+           ensure_market_rate_table(connection)
+
+    connection.executescript(
             """
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -348,7 +373,7 @@ def initialize_database(run_integrity_check=True):
             """
         )
 
-        migrations = {
+    migrations = {
             "users": {
                 "phone": "TEXT",
                 "role": "TEXT DEFAULT 'customer'",
@@ -435,21 +460,21 @@ def initialize_database(run_integrity_check=True):
             }
         }
 
-        for table, columns in migrations.items():
+    for table, columns in migrations.items():
             for column, definition in columns.items():
                 ensure_column(connection, table, column, definition)
 
-        connection.execute(
+            connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)"
         )
-        connection.execute(
+            connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_inventory_product ON inventory(product_id)"
         )
-        connection.execute(
+            connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_market_product ON market_rate_details(product_id)"
         )
 
-        connection.commit()
+            connection.commit()
 
     create_default_admin()
     logger.info("FreshTrack database initialized.")
