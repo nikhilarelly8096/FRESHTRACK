@@ -3,774 +3,807 @@
 
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <meta name="description"
-          content="FreshTrack - Fresh fruits, vegetables, daily market rates and smart agricultural supply chain.">
+    <meta
+        name="description"
+        content="FreshTrack connects farmers and buyers with fresh fruits, vegetables, transparent market prices and smarter supply-chain management."
+    >
 
-    <meta name="theme-color" content="#16834a">
+    <meta name="theme-color" content="#218838">
 
-    <title>FreshTrack | Fresh From Farmers</title>
+    <title>FreshTrack | Fresh Produce Marketplace</title>
 
-    <!-- CSS CONNECTION -->
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}">
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='style.css') }}"
+    >
 
-    <!-- JAVASCRIPT CONNECTION -->
-    <script src="{{ url_for('static', filename='script.js') }}" defer></script>
-
+    <link
+        rel="icon"
+        href="https://cdn-icons-png.flaticon.com/512/2153/2153788.png"
+    >
 </head>
 
 <body>
 
-<!-- =====================================
-     HEADER / NAVIGATION
-===================================== -->
+    <!-- =========================================
+         HEADER
+    ========================================== -->
 
-<header class="site-header">
+    <header class="site-header">
 
-    <div class="container navbar">
+        <div class="container header-container">
 
-        <a href="{{ url_for('index') }}" class="logo">
-            🌱 FreshTrack
-        </a>
+            <a href="{{ url_for('index') }}" class="logo">
+                Fresh<span>Track</span>
+            </a>
 
-        <button class="menu-toggle"
-                id="menuToggle"
+            <button
                 type="button"
+                class="menu-toggle"
+                id="menuToggle"
                 aria-label="Toggle navigation"
-                aria-expanded="false">
-            ☰
-        </button>
+                aria-expanded="false"
+                aria-controls="mainNav"
+            >
+                ☰
+            </button>
 
-        <nav class="nav-links" id="navLinks">
+            <nav class="main-nav" id="mainNav">
 
-            <a href="{{ url_for('index') }}" class="nav-link">
-                Home
-            </a>
+                <a href="#home" class="active">Home</a>
 
-            <a href="#fruits" class="nav-link">
-                Fruits
-            </a>
+                <a href="#categories">Categories</a>
 
-            <a href="#vegetables" class="nav-link">
-                Vegetables
-            </a>
+                <a href="#products">Products</a>
 
-            <a href="#market-prices" class="nav-link">
-                Market Rates
-            </a>
+                <a href="#market-rates">Market Rates</a>
 
-            <a href="#about" class="nav-link">
-                About
-            </a>
+                <a href="#about">About</a>
 
-            {% if session.get('user_id') %}
+                {% if session.get('user_id') %}
 
-                {% if session.get('role') == 'admin' %}
+                    {% if session.get('role') == 'admin' %}
 
-                    <a href="{{ url_for('admin_dashboard') }}"
-                       class="nav-login">
-                        Dashboard
-                    </a>
+                        <a href="{{ url_for('admin_dashboard') }}">
+                            Admin Dashboard
+                        </a>
 
-                {% elif session.get('role') == 'farmer' %}
+                    {% elif session.get('role') == 'farmer' %}
 
-                    <a href="{{ url_for('farmer_dashboard') }}"
-                       class="nav-login">
-                        Dashboard
+                        <a href="{{ url_for('farmer_dashboard') }}">
+                            Farmer Dashboard
+                        </a>
+
+                    {% else %}
+
+                        <a href="{{ url_for('customer_dashboard') }}">
+                            My Dashboard
+                        </a>
+
+                        <a href="#products">
+                            <span>Cart</span>
+                            <span id="cartCount">0</span>
+                        </a>
+
+                    {% endif %}
+
+                    <a href="{{ url_for('logout') }}">
+                        Logout
                     </a>
 
                 {% else %}
 
-                    <a href="{{ url_for('customer_dashboard') }}"
-                       class="nav-login">
-                        Dashboard
+                    <a href="{{ url_for('login') }}">
+                        Login
+                    </a>
+
+                    <a href="{{ url_for('register') }}" class="btn btn-primary btn-small">
+                        Register
                     </a>
 
                 {% endif %}
 
-                <a href="{{ url_for('logout') }}"
-                   class="nav-register">
-                    Logout
-                </a>
+            </nav>
 
-            {% else %}
+        </div>
 
-                <a href="{{ url_for('login') }}"
-                   class="nav-login">
-                    Login
-                </a>
-
-                <a href="{{ url_for('register') }}"
-                   class="nav-register">
-                    Register
-                </a>
-
-            {% endif %}
-
-        </nav>
-
-    </div>
-
-</header>
+    </header>
 
 
-<!-- =====================================
-     HERO SECTION
-===================================== -->
+    <main>
 
-<section class="hero">
+        <!-- =====================================
+             HERO SECTION
+        ====================================== -->
 
-    <div class="container hero-content">
+        <section class="hero" id="home">
 
-        <div class="hero-text">
+            <div class="container">
 
-            <span class="hero-label">
-                🌿 Freshness From Farm to Home
-            </span>
+                <div class="hero-content">
 
-            <h1>
-                Fresh Produce.
-                <br>
-                <span>Fair Prices.</span>
-                Smart Farming.
-            </h1>
+                    <span class="hero-tag">
+                        Fresh Produce. Smart Supply Chain.
+                    </span>
 
-            <p>
-                Discover fresh fruits and vegetables directly from farmers.
-                Check market rates, explore products and enjoy transparent
-                pricing with FreshTrack.
-            </p>
+                    <h1>
+                        Connecting Farmers and Buyers
+                        Through FreshTrack
+                    </h1>
 
-            <div class="hero-buttons">
+                    <p>
+                        Discover fresh fruits and vegetables,
+                        compare market prices, and connect
+                        directly with farmers through one
+                        convenient marketplace.
+                    </p>
 
-                <a href="#products" class="btn btn-primary">
-                    Explore Products
-                </a>
+                    <div class="hero-actions">
 
-                <a href="#market-prices" class="btn btn-secondary">
-                    View Market Rates
-                </a>
+                        <a href="#products" class="btn btn-primary">
+                            Explore Products
+                        </a>
+
+                        {% if not session.get('user_id') %}
+
+                            <a
+                                href="{{ url_for('farmer_register') }}"
+                                class="btn btn-secondary"
+                            >
+                                Join as Farmer
+                            </a>
+
+                        {% else %}
+
+                            <a href="#market-rates" class="btn btn-secondary">
+                                View Market Rates
+                            </a>
+
+                        {% endif %}
+
+                    </div>
+
+                </div>
 
             </div>
 
-        </div>
+        </section>
 
-        <div class="hero-image">
 
-            <img
-                src="https://images.unsplash.com/photo-1542838132-92c53300491e?w=900"
-                alt="Fresh fruits and vegetables"
-                loading="eager">
+        <!-- =====================================
+             CATEGORIES
+        ====================================== -->
 
-        </div>
+        <section class="section" id="categories">
 
-    </div>
+            <div class="container">
 
-</section>
+                <div class="section-heading">
 
+                    <h2>Explore Categories</h2>
 
-<!-- =====================================
-     CATEGORY SECTION
-===================================== -->
+                    <p>
+                        Find fresh produce from different
+                        product categories.
+                    </p>
 
-<section class="categories section-padding" id="categories">
+                </div>
 
-    <div class="container">
+                <div class="category-grid">
 
-        <div class="section-heading">
-
-            <span>Explore Categories</span>
-
-            <h2>Shop Fresh Produce</h2>
-
-            <p>Choose your favourite category.</p>
-
-        </div>
-
-        <div class="category-grid">
-
-            <a href="#products"
-               class="category-card"
-               data-category="Fruits">
-
-                <div class="category-icon">🍎</div>
-
-                <h3>Fruits</h3>
-
-                <p>Fresh and seasonal fruits</p>
-
-            </a>
-
-
-            <a href="#products"
-               class="category-card"
-               data-category="Vegetables">
-
-                <div class="category-icon">🥦</div>
-
-                <h3>Vegetables</h3>
-
-                <p>Fresh farm vegetables</p>
-
-            </a>
-
-
-            <a href="#products"
-               class="category-card"
-               data-category="Grains">
-
-                <div class="category-icon">🌾</div>
-
-                <h3>Grains</h3>
-
-                <p>Quality grains and pulses</p>
-
-            </a>
-
-
-            <a href="#products"
-               class="category-card"
-               data-category="Leafy Greens">
-
-                <div class="category-icon">🥬</div>
-
-                <h3>Leafy Greens</h3>
-
-                <p>Fresh green vegetables</p>
-
-            </a>
-
-        </div>
-
-    </div>
-
-</section>
-
-
-<!-- =====================================
-     FRUITS SECTION
-===================================== -->
-
-<section class="products-section section-padding" id="fruits">
-
-    <div class="container">
-
-        <div class="section-heading">
-
-            <span>Fresh From Farms</span>
-
-            <h2>Fresh Fruits</h2>
-
-            <p>
-                Explore fresh fruits available directly from farmers.
-            </p>
-
-        </div>
-
-        <button type="button"
-                class="btn btn-secondary"
-                onclick="window.loadProducts('', 'Fruits'); document.getElementById('products').scrollIntoView({behavior:'smooth'});">
-
-            🍎 View Fruits
-
-        </button>
-
-    </div>
-
-</section>
-
-
-<!-- =====================================
-     VEGETABLES SECTION
-===================================== -->
-
-<section class="products-section section-padding" id="vegetables">
-
-    <div class="container">
-
-        <div class="section-heading">
-
-            <span>Healthy Choices</span>
-
-            <h2>Fresh Vegetables</h2>
-
-            <p>
-                Find fresh vegetables at transparent prices.
-            </p>
-
-        </div>
-
-        <button type="button"
-                class="btn btn-secondary"
-                onclick="window.loadProducts('', 'Vegetables'); document.getElementById('products').scrollIntoView({behavior:'smooth'});">
-
-            🥦 View Vegetables
-
-        </button>
-
-    </div>
-
-</section>
-
-
-<!-- =====================================
-     PRODUCTS SECTION
-===================================== -->
-
-<section class="products-section section-padding" id="products">
-
-    <div class="container">
-
-        <div class="section-heading">
-
-            <span>Our Products</span>
-
-            <h2>Available Fresh Produce</h2>
-
-            <p>
-                Search and explore available farmer products.
-            </p>
-
-        </div>
-
-
-        <!-- SEARCH -->
-
-        <div class="product-search">
-
-            <input
-                type="search"
-                id="productSearch"
-                placeholder="Search fruits, vegetables..."
-                aria-label="Search products">
-
-            <button type="button"
-                    id="searchBtn"
-                    class="btn btn-primary">
-
-                Search
-
-            </button>
-
-        </div>
-
-
-        <!-- FILTER BUTTONS -->
-
-        <div class="product-filter-buttons">
-
-            <button type="button"
-                    class="btn btn-secondary"
-                    onclick="window.loadProducts('', '')">
-                All
-            </button>
-
-            <button type="button"
-                    class="btn btn-secondary"
-                    onclick="window.loadProducts('', 'Fruits')">
-                Fruits
-            </button>
-
-            <button type="button"
-                    class="btn btn-secondary"
-                    onclick="window.loadProducts('', 'Vegetables')">
-                Vegetables
-            </button>
-
-            <button type="button"
-                    class="btn btn-secondary"
-                    onclick="window.loadProducts('', 'Grains')">
-                Grains
-            </button>
-
-            <button type="button"
-                    class="btn btn-secondary"
-                    onclick="window.loadProducts('', 'Leafy Greens')">
-                Leafy Greens
-            </button>
-
-        </div>
-
-
-        <!-- MESSAGE -->
-
-        <div id="productMessage"
-             class="product-message"
-             role="status"
-             aria-live="polite">
-        </div>
-
-
-        <!-- PRODUCT CARDS -->
-
-        <div class="product-grid" id="productGrid">
-
-            {% if products %}
-
-                {% for product in products %}
-
-                    <article class="product-card">
+                    <article class="category-card">
 
                         <img
-                            src="{{ product.image_url if product.image_url else 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500' }}"
-                            alt="{{ product.name }}"
-                            loading="lazy">
+                            src="https://images.unsplash.com/photo-1540420773420-3366772f4999?w=700"
+                            alt="Fresh vegetables"
+                            loading="lazy"
+                        >
 
-                        <div class="product-info">
+                        <h3>Fresh Vegetables</h3>
 
-                            <h3>{{ product.name }}</h3>
+                        <p>
+                            Fresh vegetables for everyday needs.
+                        </p>
 
-                            <p class="price">
-                                ₹{{ product.price }}
-                            </p>
-
-                            {% if product.description %}
-
-                                <p class="product-desc">
-                                    {{ product.description }}
-                                </p>
-
-                            {% endif %}
-
-                        </div>
+                        <button
+                            type="button"
+                            class="btn btn-primary"
+                            data-category="Vegetables"
+                        >
+                            Explore Vegetables
+                        </button>
 
                     </article>
 
-                {% endfor %}
 
-            {% else %}
+                    <article class="category-card">
 
-                <p>Loading fresh products...</p>
+                        <img
+                            src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=700"
+                            alt="Fresh fruits"
+                            loading="lazy"
+                        >
 
-            {% endif %}
+                        <h3>Fresh Fruits</h3>
 
-        </div>
+                        <p>
+                            Discover seasonal and fresh fruits.
+                        </p>
 
+                        <button
+                            type="button"
+                            class="btn btn-primary"
+                            data-category="Fruits"
+                        >
+                            Explore Fruits
+                        </button>
 
-        <!-- VIEW ALL -->
-
-        <div class="view-all-container">
-
-            <button type="button"
-                    id="viewProductsBtn"
-                    class="btn btn-secondary">
-
-                View All Products
-
-            </button>
-
-        </div>
-
-    </div>
-
-</section>
+                    </article>
 
 
-<!-- =====================================
-     MARKET RATES
-===================================== -->
+                    <article class="category-card">
 
-<section class="market-section section-padding"
-         id="market-prices">
+                        <img
+                            src="https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=700"
+                            alt="Fresh leafy greens"
+                            loading="lazy"
+                        >
 
-    <div class="container">
+                        <h3>Leafy Greens</h3>
 
-        <div class="section-heading">
+                        <p>
+                            Fresh leafy vegetables and greens.
+                        </p>
 
-            <span>Daily Market Updates</span>
+                        <button
+                            type="button"
+                            class="btn btn-primary"
+                            data-category="Leafy Greens"
+                        >
+                            Explore Greens
+                        </button>
 
-            <h2>Today's Market Rates</h2>
+                    </article>
 
-            <p>
-                Check available commodity prices and market information.
-            </p>
+                </div>
 
-        </div>
+            </div>
 
-
-        <div class="market-table-wrapper">
-
-            <table class="market-table">
-
-                <thead>
-
-                    <tr>
-
-                        <th>Commodity</th>
-
-                        <th>Market</th>
-
-                        <th>Min Price</th>
-
-                        <th>Max Price</th>
-
-                        <th>Modal Price</th>
-
-                    </tr>
-
-                </thead>
+        </section>
 
 
-                <tbody id="marketRatesBody">
+        <!-- =====================================
+             PRODUCTS
+        ====================================== -->
 
-                    {% if market_prices %}
+        <section class="section products-section" id="products">
 
-                        {% for item in market_prices %}
+            <div class="container">
+
+                <div class="section-heading">
+
+                    <h2>Fresh Products</h2>
+
+                    <p>
+                        Browse available products and their prices.
+                        Product information is loaded from FreshTrack.
+                    </p>
+
+                </div>
+
+
+                <div class="product-toolbar">
+
+                    <div class="search-box">
+
+                        <input
+                            type="search"
+                            id="productSearch"
+                            placeholder="Search fruits, vegetables..."
+                            aria-label="Search products"
+                        >
+
+                        <button
+                            type="button"
+                            class="btn btn-primary"
+                            id="searchBtn"
+                        >
+                            Search
+                        </button>
+
+                    </div>
+
+
+                    <div class="filter-buttons">
+
+                        <button
+                            type="button"
+                            class="active"
+                            data-category="All"
+                        >
+                            All Products
+                        </button>
+
+                        <button
+                            type="button"
+                            data-category="Fruits"
+                        >
+                            Fruits
+                        </button>
+
+                        <button
+                            type="button"
+                            data-category="Vegetables"
+                        >
+                            Vegetables
+                        </button>
+
+                        <button
+                            type="button"
+                            data-category="Leafy Greens"
+                        >
+                            Leafy Greens
+                        </button>
+
+                    </div>
+
+                </div>
+
+
+                <div
+                    id="productMessage"
+                    class="product-message"
+                    aria-live="polite"
+                ></div>
+
+
+                <div
+                    class="product-grid"
+                    id="productGrid"
+                    aria-live="polite"
+                >
+
+                    <div class="loading">
+                        Loading FreshTrack products...
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================
+             MARKET RATES
+        ====================================== -->
+
+        <section class="section market-section" id="market-rates">
+
+            <div class="container">
+
+                <div class="section-heading">
+
+                    <h2>Latest Market Rates</h2>
+
+                    <p>
+                        Compare available mandi market rates
+                        with product selling prices.
+                    </p>
+
+                </div>
+
+
+                <div class="table-wrapper">
+
+                    <table class="market-table">
+
+                        <thead>
 
                             <tr>
 
-                                <td>{{ item.commodity }}</td>
+                                <th>Commodity</th>
 
-                                <td>{{ item.market }}</td>
+                                <th>Market</th>
 
-                                <td>₹{{ item.min_price }}</td>
+                                <th>District</th>
 
-                                <td>₹{{ item.max_price }}</td>
+                                <th>State</th>
 
-                                <td>₹{{ item.modal_price }}</td>
+                                <th>Minimum Price</th>
+
+                                <th>Maximum Price</th>
+
+                                <th>Modal Price</th>
+
+                                <th>Arrival Date</th>
 
                             </tr>
 
-                        {% endfor %}
+                        </thead>
+
+
+                        <tbody id="marketRatesBody">
+
+                            {% if market_rates %}
+
+                                {% for product_id, rate in market_rates.items() %}
+
+                                    <tr>
+
+                                        <td>
+                                            {{ rate.commodity or 'N/A' }}
+                                        </td>
+
+                                        <td>
+                                            {{ rate.market or 'N/A' }}
+                                        </td>
+
+                                        <td>N/A</td>
+
+                                        <td>N/A</td>
+
+                                        <td>N/A</td>
+
+                                        <td>N/A</td>
+
+                                        <td>
+                                            {% if rate.modal_price is not none %}
+                                                ₹{{ rate.modal_price }}
+                                            {% else %}
+                                                N/A
+                                            {% endif %}
+                                        </td>
+
+                                        <td>
+                                            {{ rate.arrival_date or 'N/A' }}
+                                        </td>
+
+                                    </tr>
+
+                                {% endfor %}
+
+                            {% else %}
+
+                                <tr>
+                                    <td colspan="8">
+                                        Loading market prices...
+                                    </td>
+                                </tr>
+
+                            {% endif %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+
+                <p class="section-subtitle" style="margin-top: 15px;">
+                    Market prices are displayed from available
+                    FreshTrack records. Check the source and date
+                    before making buying or selling decisions.
+                </p>
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================
+             FEATURES
+        ====================================== -->
+
+        <section class="section" id="features">
+
+            <div class="container">
+
+                <div class="section-heading">
+
+                    <h2>Why Choose FreshTrack?</h2>
+
+                    <p>
+                        A connected platform for farmers,
+                        customers and agricultural supply chains.
+                    </p>
+
+                </div>
+
+
+                <div class="features-grid">
+
+                    <article class="feature-card">
+
+                        <div class="feature-icon">🌱</div>
+
+                        <h3>Farmer Marketplace</h3>
+
+                        <p>
+                            Farmers can register and manage
+                            their produce listings.
+                        </p>
+
+                    </article>
+
+
+                    <article class="feature-card">
+
+                        <div class="feature-icon">📊</div>
+
+                        <h3>Market Price Tracking</h3>
+
+                        <p>
+                            View available market-rate records
+                            and compare produce prices.
+                        </p>
+
+                    </article>
+
+
+                    <article class="feature-card">
+
+                        <div class="feature-icon">🛒</div>
+
+                        <h3>Online Shopping Cart</h3>
+
+                        <p>
+                            Customers can add products to
+                            their shopping cart and place orders.
+                        </p>
+
+                    </article>
+
+
+                    <article class="feature-card">
+
+                        <div class="feature-icon">📦</div>
+
+                        <h3>Order Management</h3>
+
+                        <p>
+                            Manage orders and follow their
+                            delivery status.
+                        </p>
+
+                    </article>
+
+
+                    <article class="feature-card">
+
+                        <div class="feature-icon">🏬</div>
+
+                        <h3>Inventory Management</h3>
+
+                        <p>
+                            Monitor available produce stock
+                            and warehouse inventory.
+                        </p>
+
+                    </article>
+
+
+                    <article class="feature-card">
+
+                        <div class="feature-icon">📈</div>
+
+                        <h3>Demand Analytics</h3>
+
+                        <p>
+                            Track product searches and
+                            customer activity.
+                        </p>
+
+                    </article>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================
+             ABOUT
+        ====================================== -->
+
+        <section class="section" id="about">
+
+            <div class="container">
+
+                <div class="about-content">
+
+                    <div>
+
+                        <h2>About FreshTrack</h2>
+
+                        <p>
+                            FreshTrack is an agricultural
+                            marketplace and supply-chain
+                            management platform designed
+                            to connect farmers and buyers.
+                        </p>
+
+                        <p>
+                            The platform brings together
+                            product listings, market prices,
+                            shopping carts, order management
+                            and inventory information.
+                        </p>
+
+                        <p>
+                            Our goal is to make produce
+                            information easier to access
+                            and agricultural transactions
+                            more transparent.
+                        </p>
+
+                        <a href="#products" class="btn btn-primary">
+                            Explore Marketplace
+                        </a>
+
+                    </div>
+
+
+                    <img
+                        src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=900"
+                        alt="Agricultural farmland"
+                        loading="lazy"
+                    >
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================
+             CALL TO ACTION
+        ====================================== -->
+
+        <section class="cta-section">
+
+            <div class="container">
+
+                {% if session.get('user_id') %}
+
+                    <h2>Welcome to FreshTrack</h2>
+
+                    <p>
+                        Explore fresh products and available
+                        agricultural market information.
+                    </p>
+
+                    <a href="#products" class="btn btn-secondary">
+                        Shop Products
+                    </a>
+
+                {% else %}
+
+                    <h2>Join the FreshTrack Community</h2>
+
+                    <p>
+                        Register as a customer or farmer
+                        and become part of our marketplace.
+                    </p>
+
+                    <a
+                        href="{{ url_for('register') }}"
+                        class="btn btn-secondary"
+                    >
+                        Register Now
+                    </a>
+
+                {% endif %}
+
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <!-- =========================================
+         FOOTER
+    ========================================== -->
+
+    <footer class="site-footer">
+
+        <div class="container">
+
+            <div class="footer-grid">
+
+                <div>
+
+                    <div class="footer-brand">
+                        FreshTrack
+                    </div>
+
+                    <p>
+                        Connecting farmers and buyers through
+                        fresh produce, market information
+                        and smarter supply-chain management.
+                    </p>
+
+                </div>
+
+
+                <div>
+
+                    <h3>Quick Links</h3>
+
+                    <a href="#home">Home</a>
+
+                    <a href="#categories">Categories</a>
+
+                    <a href="#products">Products</a>
+
+                    <a href="#market-rates">Market Rates</a>
+
+                    <a href="#about">About Us</a>
+
+                </div>
+
+
+                <div>
+
+                    <h3>Account</h3>
+
+                    {% if session.get('user_id') %}
+
+                        <a href="{{ url_for('logout') }}">
+                            Logout
+                        </a>
 
                     {% else %}
 
-                        <tr>
-                            <td colspan="5">
-                                Loading market rates...
-                            </td>
-                        </tr>
+                        <a href="{{ url_for('login') }}">
+                            Login
+                        </a>
+
+                        <a href="{{ url_for('register') }}">
+                            Customer Registration
+                        </a>
+
+                        <a href="{{ url_for('farmer_register') }}">
+                            Farmer Registration
+                        </a>
 
                     {% endif %}
 
-                </tbody>
-
-            </table>
-
-        </div>
-
-
-        <p class="market-note">
-            Market prices are subject to change depending on market
-            conditions and available data.
-        </p>
-
-    </div>
-
-</section>
-
-
-<!-- =====================================
-     FEATURES
-===================================== -->
-
-<section class="features-section section-padding">
-
-    <div class="container">
-
-        <div class="section-heading">
-
-            <span>Why FreshTrack?</span>
-
-            <h2>Smarter Agricultural Supply Chain</h2>
-
-        </div>
-
-
-        <div class="features-grid">
-
-
-            <div class="feature-card">
-
-                <div class="feature-icon">🚜</div>
-
-                <h3>Direct From Farmers</h3>
-
-                <p>
-                    Connect buyers with farmers and discover fresh
-                    agricultural products.
-                </p>
+                </div>
 
             </div>
 
 
-            <div class="feature-card">
-
-                <div class="feature-icon">💰</div>
-
-                <h3>Transparent Pricing</h3>
+            <div class="footer-bottom">
 
                 <p>
-                    View product prices and available market-rate
-                    information.
+                    © <span id="currentYear"></span>
+                    FreshTrack. All rights reserved.
                 </p>
 
             </div>
 
-
-            <div class="feature-card">
-
-                <div class="feature-icon">📦</div>
-
-                <h3>Smart Supply Chain</h3>
-
-                <p>
-                    Support better product availability and supply
-                    management.
-                </p>
-
-            </div>
-
-
-            <div class="feature-card">
-
-                <div class="feature-icon">📊</div>
-
-                <h3>Demand Tracking</h3>
-
-                <p>
-                    Understand customer demand through product and
-                    order information.
-                </p>
-
-            </div>
-
-
         </div>
 
-    </div>
-
-</section>
+    </footer>
 
 
-<!-- =====================================
-     ABOUT
-===================================== -->
+    <!-- =========================================
+         JAVASCRIPT
+    ========================================== -->
 
-<section class="about-section section-padding" id="about">
-
-    <div class="container about-content">
-
-        <div class="about-text">
-
-            <span>About FreshTrack</span>
-
-            <h2>Connecting Farmers and Buyers</h2>
-
-            <p>
-                FreshTrack is an agricultural marketplace and supply-chain
-                management platform designed to connect farmers and buyers.
-
-                It helps users explore fresh produce, check market rates,
-                manage products, and improve access to agricultural
-                information.
-            </p>
-
-            {% if not session.get('user_id') %}
-
-                <a href="{{ url_for('register') }}"
-                   class="btn btn-primary">
-                    Join FreshTrack
-                </a>
-
-            {% endif %}
-
-        </div>
-
-    </div>
-
-</section>
-
-
-<!-- =====================================
-     FOOTER
-===================================== -->
-
-<footer class="site-footer">
-
-    <div class="container footer-content">
-
-
-        <div class="footer-brand">
-
-            <h2>🌱 FreshTrack</h2>
-
-            <p>
-                Fresh Produce. Fair Prices. Smart Supply Chain.
-            </p>
-
-        </div>
-
-
-        <div class="footer-links">
-
-            <h3>Quick Links</h3>
-
-            <a href="{{ url_for('index') }}">Home</a>
-
-            <a href="#fruits">Fruits</a>
-
-            <a href="#vegetables">Vegetables</a>
-
-            <a href="#market-prices">Market Rates</a>
-
-            <a href="#about">About</a>
-
-            {% if not session.get('user_id') %}
-
-                <a href="{{ url_for('login') }}">Login</a>
-
-                <a href="{{ url_for('register') }}">Register</a>
-
-            {% endif %}
-
-        </div>
-
-
-        <div class="footer-contact">
-
-            <h3>FreshTrack</h3>
-
-            <p>Connecting farmers and buyers.</p>
-
-            <p>Supporting smarter agriculture.</p>
-
-        </div>
-
-
-    </div>
-
-
-    <div class="footer-bottom">
-
-        <p>
-            &copy; <span id="currentYear"></span>
-            FreshTrack. All Rights Reserved.
-        </p>
-
-    </div>
-
-</footer>
-
-
-<!-- YEAR ONLY - OTHER JAVASCRIPT IS IN static/script.js -->
-
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-
-    const year = document.getElementById("currentYear");
-
-    if (year) {
-        year.textContent = new Date().getFullYear();
-    }
-
-});
-</script>
+    <script
+        src="{{ url_for('static', filename='script.js') }}"
+        defer
+    ></script>
 
 </body>
 </html>

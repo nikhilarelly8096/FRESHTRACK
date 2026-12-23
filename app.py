@@ -9,6 +9,12 @@ from pathlib import Path
 from datetime import datetime, timedelta
 from functools import wraps
 from email.message import EmailMessage
+import requests
+
+import logging
+
+import secrets
+
 
 from dotenv import load_dotenv
 from flask import (
@@ -759,30 +765,58 @@ def farmer_required(function):
 # EMAIL SERVICE
 # ==================================================
 
-def send_email(to_email, subject, body):
-    smtp_host = os.getenv("SMTP_HOST", "smtp.gmail.com")
-    smtp_port = int(os.getenv("SMTP_PORT", "587"))
-    smtp_user = os.getenv("SMTP_USER")
-    smtp_password = os.getenv("SMTP_PASSWORD")
 
-    if not smtp_user or not smtp_password:
-        logger.warning("SMTP is not configured. Email was not sent.")
+def send_email(to_email, subject, body):
+    api_key = os.getenv("BREVO_API_KEY")
+    sender_email = os.getenv("BREVO_SENDER_EMAIL")
+    sender_name = os.getenv("BREVO_SENDER_NAME", "FreshTrack")
+
+    if not api_key or not sender_email:
+        logger.error("Brevo configuration is missing.")
         return False
 
-    message = EmailMessage()
-    message["Subject"] = subject
-    message["From"] = smtp_user
-    message["To"] = to_email
-    message.set_content(body)
+    url = "https://api.brevo.com/v3/smtp/email"
+
+    headers = {
+        "accept": "application/json",
+        "api-key": api_key,
+        "content-type": "application/json"
+    }
+
+    payload = {
+        "sender": {
+            "name": sender_name,
+            "email": sender_email
+        },
+        "to": [
+            {"email": to_email}
+        ],
+        "subject": subject,
+        "textContent": body
+    }
 
     try:
-        with smtplib.SMTP(smtp_host, smtp_port, timeout=20) as server:
-            server.starttls()
-            server.login(smtp_user, smtp_password)
-            server.send_message(message)
-        return True
-    except Exception:
-        logger.exception("Email sending failed.")
+        response = requests.post(
+            url,
+            headers=headers,
+            json=payload,
+            timeout=20
+        )
+
+        if response.status_code in (200, 201, 202):
+            logger.info("Brevo email sent successfully.")
+            return True
+
+        logger.error(
+            "BREVO FAILURE | Status: %s | Details: %s",
+            response.status_code,
+            response.text
+
+        )
+        return False
+
+    except requests.RequestException:
+        logger.exception("Brevo connection failed.")
         return False
 
 
@@ -1080,95 +1114,171 @@ def admin_dashboard():
 # GMAIL EMAIL OTP ROUTES
 # ==================================================
 
+
+
 @app.post("/send-otp")
 def send_otp():
-    data = read_request_data()
-    email = str(data.get("email", "")).strip().lower()
+    try:
+        # Read request data
+        data = read_request_data()
 
-    if not email or "@" not in email or len(email) > 254:
-        return jsonify({"success": False, "message": "Enter a valid email address."}), 400
+        email = str(data.get("email", "")).strip().lower()
 
-    # Basic session-based resend cooldown. A production deployment should also
-    # apply rate limiting by IP/account using a shared server-side store.
-    previous_email = session.get("otp_last_sent_email")
-    previous_time = float(session.get("otp_last_sent_at", 0) or 0)
-    remaining = OTP_RESEND_COOLDOWN - (time.time() - previous_time)
-    if previous_email == email and remaining > 0:
+        # Validate email
+        if not email or "@" not in email or len(email) > 254:
+            return jsonify({
+                "success": False,
+                "message": "Enter a valid email address."
+            }), 400
+
+        # Check resend cooldown
+        previous_email = session.get("otp_last_sent_email")
+        previous_time = float(session.get("otp_last_sent_at", 0) or 0)
+
+        remaining = OTP_RESEND_COOLDOWN - (
+            time.time() - previous_time
+        )
+
+        if previous_email == email and remaining > 0:
+            return jsonify({
+                "success": False,
+                "message": (
+                    f"Please wait {int(remaining) + 1} seconds "
+                    "before requesting another OTP."
+                )
+            }), 429
+
+        # Generate 6-digit OTP
+        otp = f"{secrets.randbelow(10 ** OTP_LENGTH):0{OTP_LENGTH}d}"
+
+        # Prepare email
+        subject = "FreshTrack Email Verification Code"
+
+        body = (
+            f"Hello,\n\n"
+            f"Your FreshTrack verification OTP is: {otp}\n\n"
+            f"This OTP expires in 5 minutes.\n\n"
+            "Do not share this OTP with anyone.\n\n"
+            "If you did not request this code, ignore this email.\n\n"
+            "Regards,\n"
+            "FreshTrack Team"
+        )
+
+        # Send email using Brevo
+        email_sent = send_email(
+            email,
+            subject,
+            body
+        )
+
+        if not email_sent:
+            logger.error("Failed to send OTP email to the requested address.")
+
+            return jsonify({
+                "success": False,
+                "message": "Could not send verification email. Check Brevo configuration and verified sender."
+            }), 503
+
+        # Store hashed OTP in session
+        session.pop("email_verified", None)
+
+        session["pending_email_otp"] = {
+            "email": email,
+            "code_hash": hashlib.sha256(
+                otp.encode("utf-8")
+            ).hexdigest(),
+            "expires_at": time.time() + OTP_TTL_SECONDS,
+            "attempts": 0
+        }
+
+        # Store resend cooldown
+        session["otp_last_sent_email"] = email
+        session["otp_last_sent_at"] = time.time()
+
+        logger.info("OTP email request processed successfully.")
+
+        return jsonify({
+            "success": True,
+            "message": "Verification OTP sent successfully to your email."
+        }), 200
+
+    except Exception:
+        logger.exception("SEND OTP ROUTE ERROR")
+
         return jsonify({
             "success": False,
-            "message": f"Please wait {int(remaining) + 1} seconds before requesting another OTP."
-        }), 429
-
-    otp = f"{secrets.randbelow(10 ** OTP_LENGTH):0{OTP_LENGTH}d}"
-    subject = "FreshTrack email verification code"
-    body = (
-        f"Your FreshTrack verification code is: {otp}\n\n"
-        f"This code expires in 5 minutes.\n"
-        "Do not share this code with anyone. If you did not request it, "
-        "you can ignore this email."
-    )
-
-    if not send_email(email, subject, body):
-        return jsonify({
-            "success": False,
-            "message": "Could not send the verification email. Check your Gmail SMTP settings."
-        }), 503
-
-    # Store only a SHA-256 digest, not the plain OTP. Flask's default session
-    # is client-side signed; for production, move OTP state to Redis/database.
-    session.pop("email_verified", None)
-    session["pending_email_otp"] = {
-        "email": email,
-        "code_hash": hashlib.sha256(otp.encode("utf-8")).hexdigest(),
-        "expires_at": time.time() + OTP_TTL_SECONDS,
-        "attempts": 0
-    }
-    session["otp_last_sent_email"] = email
-    session["otp_last_sent_at"] = time.time()
-
-    return jsonify({
-        "success": True,
-        "message": "Verification OTP sent to your email address."
-    }), 200
-
-
+            "message": "An internal error occurred while sending OTP."
+        }), 500
+ 
 @app.post("/verify-otp")
 def verify_otp():
     data = read_request_data()
+
     email = str(data.get("email", "")).strip().lower()
     code = str(data.get("otp", "")).strip()
 
-    if not email or not code.isdigit() or len(code) != OTP_LENGTH:
-        return jsonify({"success": False, "message": "Enter a valid 6-digit OTP."}), 400
+    # Validate email and OTP
+    if not email or "@" not in email or not code.isdigit() or len(code) != OTP_LENGTH:
+        return jsonify({
+            "success": False,
+            "message": "Enter a valid email address and 6-digit OTP."
+        }), 400
 
+    # Get pending OTP from session
     record = session.get("pending_email_otp")
+
     if not record:
-        return jsonify({"success": False, "message": "Request an OTP first."}), 400
+        return jsonify({
+            "success": False,
+            "message": "Request an OTP first."
+        }), 400
 
+    # Check email match
     if record.get("email") != email:
-        return jsonify({"success": False, "message": "The email does not match the OTP request."}), 400
+        return jsonify({
+            "success": False,
+            "message": "The email does not match the OTP request."
+        }), 400
 
+    # Check expiry
     if time.time() > float(record.get("expires_at", 0)):
         session.pop("pending_email_otp", None)
-        return jsonify({"success": False, "message": "OTP expired. Please request a new one."}), 400
 
+        return jsonify({
+            "success": False,
+            "message": "OTP expired. Please request a new one."
+        }), 400
+
+    # Check maximum attempts
     attempts = int(record.get("attempts", 0))
+
     if attempts >= OTP_MAX_ATTEMPTS:
         session.pop("pending_email_otp", None)
-        return jsonify({"success": False, "message": "Too many incorrect attempts. Request a new OTP."}), 429
 
-    submitted_hash = hashlib.sha256(code.encode("utf-8")).hexdigest()
+        return jsonify({
+            "success": False,
+            "message": "Too many incorrect attempts. Request a new OTP."
+        }), 429
+
+    # Compare OTP hashes
+    submitted_hash = hashlib.sha256(
+        code.encode("utf-8")
+    ).hexdigest()
+
     expected_hash = str(record.get("code_hash", ""))
 
     if not secrets.compare_digest(submitted_hash, expected_hash):
         record["attempts"] = attempts + 1
         session["pending_email_otp"] = record
+
         remaining_attempts = OTP_MAX_ATTEMPTS - (attempts + 1)
+
         return jsonify({
             "success": False,
             "message": f"Incorrect OTP. {remaining_attempts} attempt(s) remaining."
         }), 400
 
+    # OTP verified successfully
     session["email_verified"] = email
     session.pop("pending_email_otp", None)
 
@@ -1177,7 +1287,6 @@ def verify_otp():
         "message": "Email verified successfully.",
         "email": email
     }), 200
-
 
 # ==================================================
 # IMAGE & PRODUCT HELPERS
