@@ -698,128 +698,245 @@ def initialize_product_features(run_integrity_check=False):
 # SAMPLE PRODUCT CATALOGUE (DEMO DATA)
 # ==================================================
 
-def seed_sample_products():
-    """Insert an illustrative demo catalogue, stock and market-rate examples.
 
-    Product prices are sample retail prices in INR per stated unit.
-    Market rates are sample mandi-style values in INR per quintal for kg-based
-    produce only. They are NOT live market prices or verified customer ratings.
-    Existing farmer products, catalogue prices and real market-rate records are
-    never overwritten. Set FRESHTRACK_SEED_DEMO_PRODUCTS=false to skip seeding.
+def seed_sample_products():
     """
+    Insert demo products with individual online images,
+    illustrative stock and sample market rates.
+
+    These are demo prices, not live market prices.
+    Existing farmer products are never modified.
+
+    Set FRESHTRACK_SEED_DEMO_PRODUCTS=false to disable.
+    """
+
     disabled_values = ("0", "false", "no", "off")
-    if os.getenv("FRESHTRACK_SEED_DEMO_PRODUCTS", "true").strip().lower() in disabled_values:
-        logger.info("Demo product seeding disabled by environment setting.")
+
+    if os.getenv(
+        "FRESHTRACK_SEED_DEMO_PRODUCTS", "true"
+    ).strip().lower() in disabled_values:
+        logger.info("Demo product seeding disabled.")
         return
 
-    # name, category, unit, retail_price, description, rating, rating_count,
-    # stock_quantity, demo_market_rate_per_kg
+    # Individual online image URL for every demo product.
+    product_images = {
+        "Tomato": "https://images.unsplash.com/photo-1546094096-0df4bcaaa337?w=500",
+        "Onion": "https://images.unsplash.com/photo-1508747703725-719777637510?w=500",
+        "Potato": "https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=500",
+        "Carrot": "https://images.unsplash.com/photo-1445282768818-728615cc910a?w=500",
+        "Green Chilli": "https://images.unsplash.com/photo-1588252303782-cb80119abd6d?w=500",
+        "Banana": "https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=500",
+        "Apple": "https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=500",
+        "Mango": "https://images.unsplash.com/photo-1553279768-865429fa0078?w=500",
+        "Spinach": "https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=500",
+        "Coriander": "https://images.unsplash.com/photo-1601493700631-2b16ec4b4716?w=500",
+        "Cabbage": "https://images.unsplash.com/photo-1594282486552-05b4d80fbb9f?w=500",
+        "Cauliflower": "https://images.unsplash.com/photo-1568584711271-6c929fb49b60?w=500",
+        "Papaya": "https://images.unsplash.com/photo-1517282009859-f000ec3b26fe?w=500",
+        "Grapes": "https://images.unsplash.com/photo-1537640538966-79f369143f8f?w=500",
+    }
+
+    # name, category, unit, retail price, description,
+    # rating, rating count, stock, demo mandi rate per kg
     sample_products = [
-        ("Tomato", "Vegetables", "kg", 30.00, "Fresh tomatoes. Demo retail price per kg.", 4.5, 12, 120, 24.00),
-        ("Onion", "Vegetables", "kg", 35.00, "Fresh onions. Demo retail price per kg.", 4.3, 9, 150, 29.00),
-        ("Potato", "Vegetables", "kg", 28.00, "Fresh potatoes. Demo retail price per kg.", 4.4, 10, 180, 22.00),
-        ("Carrot", "Vegetables", "kg", 45.00, "Fresh carrots. Demo retail price per kg.", 4.2, 7, 80, 38.00),
-        ("Green Chilli", "Vegetables", "kg", 55.00, "Green chillies. Demo retail price per kg.", 4.1, 6, 45, 48.00),
-        ("Banana", "Fruits", "kg", 50.00, "Fresh bananas. Demo retail price per kg.", 4.6, 15, 100, 42.00),
-        ("Apple", "Fruits", "kg", 160.00, "Fresh apples. Demo retail price per kg.", 4.5, 18, 60, 135.00),
-        ("Mango", "Fruits", "kg", 90.00, "Seasonal mangoes. Demo retail price per kg.", 4.7, 8, 70, 76.00),
-        ("Spinach", "Leafy Greens", "bunch", 20.00, "Fresh spinach. Demo retail price per bunch.", 4.0, 5, 50, None),
-        ("Coriander", "Leafy Greens", "bunch", 15.00, "Fresh coriander. Demo retail price per bunch.", 4.2, 4, 55, None),
-        ("Cabbage", "Vegetables", "kg", 32.00, "Fresh cabbage. Demo retail price per kg.", 4.3, 7, 75, 26.00),
-        ("Cauliflower", "Vegetables", "kg", 40.00, "Fresh cauliflower. Demo retail price per kg.", 4.2, 6, 65, 34.00),
-        ("Papaya", "Fruits", "kg", 45.00, "Fresh papaya. Demo retail price per kg.", 4.1, 5, 55, 37.00),
-        ("Grapes", "Fruits", "kg", 85.00, "Fresh grapes. Demo retail price per kg.", 4.4, 9, 40, 72.00),
+        ("Tomato", "Vegetables", "kg", 30.00, "Fresh tomatoes.", 4.5, 12, 120, 24.00),
+        ("Onion", "Vegetables", "kg", 35.00, "Fresh onions.", 4.3, 9, 150, 29.00),
+        ("Potato", "Vegetables", "kg", 28.00, "Fresh potatoes.", 4.4, 10, 180, 22.00),
+        ("Carrot", "Vegetables", "kg", 45.00, "Fresh carrots.", 4.2, 7, 80, 38.00),
+        ("Green Chilli", "Vegetables", "kg", 55.00, "Fresh green chillies.", 4.1, 6, 45, 48.00),
+        ("Banana", "Fruits", "kg", 50.00, "Fresh bananas.", 4.6, 15, 100, 42.00),
+        ("Apple", "Fruits", "kg", 160.00, "Fresh apples.", 4.5, 18, 60, 135.00),
+        ("Mango", "Fruits", "kg", 90.00, "Seasonal mangoes.", 4.7, 8, 70, 76.00),
+        ("Spinach", "Leafy Greens", "bunch", 20.00, "Fresh spinach.", 4.0, 5, 50, None),
+        ("Coriander", "Leafy Greens", "bunch", 15.00, "Fresh coriander.", 4.2, 4, 55, None),
+        ("Cabbage", "Vegetables", "kg", 32.00, "Fresh cabbage.", 4.3, 7, 75, 26.00),
+        ("Cauliflower", "Vegetables", "kg", 40.00, "Fresh cauliflower.", 4.2, 6, 65, 34.00),
+        ("Papaya", "Fruits", "kg", 45.00, "Fresh papaya.", 4.1, 5, 55, 37.00),
+        ("Grapes", "Fruits", "kg", 85.00, "Fresh grapes.", 4.4, 9, 40, 72.00),
     ]
 
     now = datetime.now().isoformat(timespec="seconds")
     today = datetime.now().date().isoformat()
-    inserted = 0
-    rates_inserted = 0
 
-    with get_db() as connection:
+    inserted = 0
+    images_updated = 0
+    rates_inserted = 0
+    inventory_inserted = 0
+
+    connection = get_db()
+
+    try:
+        # Find or create demo warehouse.
         warehouse = connection.execute(
-            "SELECT id FROM warehouses WHERE name = ? LIMIT 1",
+            """
+            SELECT id FROM warehouses
+            WHERE name = ?
+            LIMIT 1
+            """,
             ("FreshTrack Demo Warehouse",)
         ).fetchone()
+
         if warehouse:
             warehouse_id = warehouse["id"]
         else:
             cursor = connection.execute(
-                "INSERT INTO warehouses (name, location, created_at) VALUES (?, ?, ?)",
-                ("FreshTrack Demo Warehouse", "Hyderabad, Telangana, India", now)
+                """
+                INSERT INTO warehouses (name, location, created_at)
+                VALUES (?, ?, ?)
+                """,
+                (
+                    "FreshTrack Demo Warehouse",
+                    "Hyderabad, Telangana, India",
+                    now
+                )
             )
             warehouse_id = cursor.lastrowid
 
-        for (name, category, unit, retail_price, description, rating,
-             rating_count, stock, demo_market_rate_per_kg) in sample_products:
+        for (
+            name, category, unit, retail_price, description,
+            rating, rating_count, stock, demo_market_rate
+        ) in sample_products:
+
+            image_url = product_images.get(name)
+
+            # Find existing demo product only.
             existing = connection.execute(
-                """SELECT id FROM products
-                   WHERE LOWER(name) = LOWER(?) AND farmer_id IS NULL
-                   LIMIT 1""",
+                """
+                SELECT id, image
+                FROM products
+                WHERE LOWER(name) = LOWER(?)
+                  AND farmer_id IS NULL
+                LIMIT 1
+                """,
                 (name,)
             ).fetchone()
 
             if existing:
                 product_id = existing["id"]
+
+                # Update only a missing image or a previous demo image.
+                # Do not overwrite an image that may have been manually set.
+                current_image = existing["image"]
+
+                if not current_image or "images.unsplash.com" in current_image:
+                    connection.execute(
+                        """
+                        UPDATE products
+                        SET image = ?
+                        WHERE id = ?
+                        """,
+                        (image_url, product_id)
+                    )
+                    images_updated += 1
+
             else:
                 cursor = connection.execute(
-                    """INSERT INTO products
-                       (name, category, unit, price, image, description,
-                        rating, rating_count, created_at)
-                       VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)""",
-                    (name, category, unit, retail_price, description,
-                     rating, rating_count, now)
+                    """
+                    INSERT INTO products
+                    (
+                        name, category, unit, price, image,
+                        description, rating, rating_count, created_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        name, category, unit, retail_price,
+                        image_url, description, rating,
+                        rating_count, now
+                    )
                 )
+
                 product_id = cursor.lastrowid
                 inserted += 1
 
+            # Add inventory only if this warehouse has no record.
             stock_exists = connection.execute(
-                """SELECT id FROM inventory
-                   WHERE warehouse_id = ? AND product_id = ? LIMIT 1""",
+                """
+                SELECT id FROM inventory
+                WHERE warehouse_id = ?
+                  AND product_id = ?
+                LIMIT 1
+                """,
                 (warehouse_id, product_id)
             ).fetchone()
+
             if not stock_exists:
                 connection.execute(
-                    """INSERT INTO inventory
-                       (warehouse_id, product_id, quantity, reserved_quantity, updated_at)
-                       VALUES (?, ?, ?, 0, ?)""",
+                    """
+                    INSERT INTO inventory
+                    (
+                        warehouse_id, product_id,
+                        quantity, reserved_quantity, updated_at
+                    )
+                    VALUES (?, ?, ?, 0, ?)
+                    """,
                     (warehouse_id, product_id, stock, now)
                 )
+                inventory_inserted += 1
 
-            # Seed one demo mandi rate only when no rate exists for this product.
-            # The market-rate API can later replace/append real sourced records.
-            if unit == "kg" and demo_market_rate_per_kg is not None:
+            # Insert illustrative market rate only if none exists.
+            if unit == "kg" and demo_market_rate is not None:
+
                 rate_exists = connection.execute(
-                    "SELECT id FROM market_rate_details WHERE product_id = ? LIMIT 1",
+                    """
+                    SELECT id
+                    FROM market_rate_details
+                    WHERE product_id = ?
+                    LIMIT 1
+                    """,
                     (product_id,)
                 ).fetchone()
+
                 if not rate_exists:
-                    rate_per_kg = float(demo_market_rate_per_kg)
+                    rate_per_kg = float(demo_market_rate)
+
                     connection.execute(
-                        """INSERT INTO market_rate_details
-                           (product_id, commodity, state, district, market,
-                            min_price, max_price, modal_price, price_per_kg,
-                            arrival_date, source, fetched_at)
-                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        """
+                        INSERT INTO market_rate_details
                         (
-                            product_id, name, "Telangana", "Hyderabad",
+                            product_id, commodity, state, district,
+                            market, min_price, max_price, modal_price,
+                            price_per_kg, arrival_date, source, fetched_at
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            product_id,
+                            name,
+                            "Telangana",
+                            "Hyderabad",
                             "FreshTrack Demo Market",
                             round(rate_per_kg * 95, 2),
                             round(rate_per_kg * 105, 2),
                             round(rate_per_kg * 100, 2),
-                            rate_per_kg, today,
-                            "FreshTrack Demo Seed (illustrative)", now
+                            rate_per_kg,
+                            today,
+                            "FreshTrack Demo Seed (illustrative)",
+                            now
                         )
                     )
+
                     rates_inserted += 1
 
         connection.commit()
 
-    logger.info(
-        "Demo catalogue ready: %s products and %s illustrative market rates inserted.",
-        inserted, rates_inserted
-    )
+        logger.info(
+            "Demo seeding completed: %s products inserted, "
+            "%s images updated, %s inventory records inserted, "
+            "%s illustrative market rates inserted.",
+            inserted,
+            images_updated,
+            inventory_inserted,
+            rates_inserted
+        )
 
+    except Exception:
+        connection.rollback()
+        logger.exception("Demo product seeding failed.")
+        raise
+
+    finally:
+        connection.close()
 
 # ==================================================
 # DEFAULT ADMIN ACCOUNT
