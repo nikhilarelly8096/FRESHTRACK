@@ -1,30 +1,34 @@
+
 import os
 import sqlite3
 import logging
 import secrets
-import smtplib
 import hashlib
 import time
+import requests
+
 from pathlib import Path
 from datetime import datetime, timedelta
 from functools import wraps
-from email.message import EmailMessage
-import requests
-
-import logging
-
-import secrets
-
 
 from dotenv import load_dotenv
+
 from flask import (
-    Flask, render_template, request, redirect,
-    url_for, session, flash, jsonify
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    session,
+    flash,
+    jsonify
 )
+
 from werkzeug.security import (
     generate_password_hash,
     check_password_hash
 )
+
 from werkzeug.utils import secure_filename
 
 # ==================================================
@@ -125,19 +129,21 @@ def ensure_market_rate_table(connection):
         )
     """)
 
+
+# ==================================================
+# DATABASE INTEGRITY CHECK
+# ==================================================
+
 def check_database():
     """
-    Validate the existing SQLite database before any schema migration.
-
-    This function deliberately does NOT create, reset, delete, or repair a
-    database. A damaged database must be recovered to a separate file first.
-    All rows returned by PRAGMA integrity_check are inspected.
+    Validate an existing SQLite database.
+    This function does not create or initialize databases.
     """
+
     if not DATABASE_PATH.exists():
         raise FileNotFoundError(
             f"Database not found: {DATABASE_PATH}. "
-            "FreshTrack will not create an empty database automatically. "
-            "Restore or explicitly create the database first."
+            "Database initialization must happen first."
         )
 
     if DATABASE_PATH.stat().st_size == 0:
@@ -147,12 +153,15 @@ def check_database():
         )
 
     connection = None
+
     try:
         connection = sqlite3.connect(
             str(DATABASE_PATH),
             timeout=30
         )
+
         connection.execute("PRAGMA busy_timeout = 30000")
+
         results = connection.execute(
             "PRAGMA integrity_check"
         ).fetchall()
@@ -160,27 +169,34 @@ def check_database():
         messages = [str(row[0]) for row in results]
 
         if messages != ["ok"]:
-            details = "; ".join(messages[:20]) or "No integrity result returned"
+            details = "; ".join(messages[:20])
+
             raise sqlite3.DatabaseError(
-                f"SQLite integrity check failed for {DATABASE_PATH}: {details}. "
-                "Do not run initialize_database() on this file. "
-                "Recover readable records into a separate database first."
+                f"SQLite integrity check failed: {details}"
             )
 
-        logger.info("Database integrity check passed: %s", DATABASE_PATH)
+        logger.info(
+            "Database integrity check passed: %s",
+            DATABASE_PATH
+        )
+
         return True
 
     except sqlite3.DatabaseError as exc:
-        logger.exception("SQLite database integrity check failed: %s", DATABASE_PATH)
+        logger.exception(
+            "Database integrity validation failed."
+        )
+
         raise sqlite3.DatabaseError(
-            f"FreshTrack cannot safely use database '{DATABASE_PATH}'. "
-            f"SQLite reported: {exc}"
+            f"FreshTrack cannot safely use database "
+            f"'{DATABASE_PATH}'. SQLite reported: {exc}"
         ) from exc
 
     finally:
         if connection is not None:
             connection.close()
 
+   
 
 def table_exists(connection, table_name):
     result = connection.execute(
@@ -239,21 +255,54 @@ def execute_sql(sql, params=()):
 # DATABASE INITIALIZATION
 # ==================================================
 
+
+  
+
+# ==================================================
+# DATABASE INITIALIZATION
+# ==================================================
+
 def initialize_database(run_integrity_check=True):
     """
-    Add missing tables and columns without deleting existing data.
-    Only run after the existing database passes integrity_check.
+    Initialize FreshTrack SQLite database.
+    Create missing tables and preserve existing records.
     """
-    if run_integrity_check:
+
+    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+    db_exists = DATABASE_PATH.exists()
+
+    # Never overwrite an empty or damaged database automatically.
+    if db_exists and DATABASE_PATH.stat().st_size == 0:
+        raise sqlite3.DatabaseError(
+            f"Database file is empty: {DATABASE_PATH}"
+        )
+
+    # Validate an existing database before modifying its schema.
+    if db_exists and run_integrity_check:
         check_database()
 
-        with get_db() as connection:
+    if not db_exists:
+        logger.warning(
+            "Database not found. Creating FreshTrack database: %s",
+            DATABASE_PATH
+        )
 
-    # Ensure market-rate table exists
-           ensure_market_rate_table(connection)
+    connection = sqlite3.connect(
+        str(DATABASE_PATH),
+        timeout=30
+    )
 
-    connection.executescript(
-            """
+    try:
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA busy_timeout = 30000")
+        connection.execute("PRAGMA foreign_keys = ON")
+
+        # --------------------------------------------------
+        # CREATE TABLES
+        # --------------------------------------------------
+
+        connection.executescript("""
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
@@ -263,6 +312,11 @@ def initialize_database(run_integrity_check=True):
                 role TEXT DEFAULT 'customer',
                 user_code TEXT,
                 region TEXT,
+                state TEXT,
+                district TEXT,
+                mandal TEXT,
+                village TEXT,
+                pincode TEXT,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP
             );
 
@@ -274,6 +328,9 @@ def initialize_database(run_integrity_check=True):
                 price REAL DEFAULT 0,
                 image TEXT,
                 description TEXT,
+                farmer_id INTEGER,
+                rating REAL DEFAULT 0,
+                rating_count INTEGER DEFAULT 0,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP
             );
 
@@ -370,31 +427,54 @@ def initialize_database(run_integrity_check=True):
                 expires_at TEXT,
                 used INTEGER DEFAULT 0
             );
-            """
-        )
 
-    migrations = {
+            CREATE TABLE IF NOT EXISTS cart (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                buyer_id INTEGER NOT NULL,
+                product_id INTEGER NOT NULL,
+                quantity REAL NOT NULL DEFAULT 1,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(buyer_id, product_id)
+            );
+        """)
+
+        # --------------------------------------------------
+        # DATABASE MIGRATIONS
+        # --------------------------------------------------
+
+        migrations = {
             "users": {
                 "phone": "TEXT",
                 "role": "TEXT DEFAULT 'customer'",
                 "user_code": "TEXT",
                 "region": "TEXT",
+                "state": "TEXT",
+                "district": "TEXT",
+                "mandal": "TEXT",
+                "village": "TEXT",
+                "pincode": "TEXT",
                 "created_at": "TEXT"
             },
+
             "products": {
                 "category": "TEXT",
                 "unit": "TEXT DEFAULT 'kg'",
                 "price": "REAL DEFAULT 0",
                 "image": "TEXT",
                 "description": "TEXT",
+                "farmer_id": "INTEGER",
+                "rating": "REAL DEFAULT 0",
+                "rating_count": "INTEGER DEFAULT 0",
                 "created_at": "TEXT"
             },
+
             "warehouses": {
                 "location": "TEXT",
                 "latitude": "REAL",
                 "longitude": "REAL",
                 "created_at": "TEXT"
             },
+
             "inventory": {
                 "warehouse_id": "INTEGER",
                 "product_id": "INTEGER",
@@ -402,6 +482,7 @@ def initialize_database(run_integrity_check=True):
                 "reserved_quantity": "REAL DEFAULT 0",
                 "updated_at": "TEXT"
             },
+
             "events": {
                 "event_type": "TEXT",
                 "region": "TEXT",
@@ -411,6 +492,7 @@ def initialize_database(run_integrity_check=True):
                 "quantity": "REAL DEFAULT 0",
                 "created_at": "TEXT"
             },
+
             "orders": {
                 "user_id": "INTEGER",
                 "product_id": "INTEGER",
@@ -421,6 +503,7 @@ def initialize_database(run_integrity_check=True):
                 "delivery_location": "TEXT",
                 "created_at": "TEXT"
             },
+
             "shipments": {
                 "order_id": "INTEGER",
                 "warehouse_id": "INTEGER",
@@ -428,12 +511,14 @@ def initialize_database(run_integrity_check=True):
                 "status": "TEXT DEFAULT 'Pending'",
                 "created_at": "TEXT"
             },
+
             "market_prices": {
                 "product_id": "INTEGER",
                 "region": "TEXT",
                 "price": "REAL",
                 "recorded_at": "TEXT"
             },
+
             "market_rate_details": {
                 "product_id": "INTEGER",
                 "commodity": "TEXT",
@@ -448,6 +533,7 @@ def initialize_database(run_integrity_check=True):
                 "source": "TEXT",
                 "fetched_at": "TEXT"
             },
+
             "market_rate_sync": {
                 "source": "TEXT",
                 "status": "TEXT",
@@ -457,44 +543,118 @@ def initialize_database(run_integrity_check=True):
                 "message": "TEXT",
                 "started_at": "TEXT",
                 "completed_at": "TEXT"
+            },
+
+            "password_reset_tokens": {
+                "user_id": "INTEGER",
+                "token": "TEXT",
+                "expires_at": "TEXT",
+                "used": "INTEGER DEFAULT 0"
             }
         }
 
-    for table, columns in migrations.items():
+        for table, columns in migrations.items():
+
+            existing_columns = {
+                row["name"]
+                for row in connection.execute(
+                    f'PRAGMA table_info("{table}")'
+                ).fetchall()
+            }
+
             for column, definition in columns.items():
-                ensure_column(connection, table, column, definition)
 
-            connection.execute(
-            "CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)"
-        )
-            connection.execute(
-            "CREATE INDEX IF NOT EXISTS idx_inventory_product ON inventory(product_id)"
-        )
-            connection.execute(
-            "CREATE INDEX IF NOT EXISTS idx_market_product ON market_rate_details(product_id)"
-        )
+                if column not in existing_columns:
+                    connection.execute(
+                        f'ALTER TABLE "{table}" '
+                        f'ADD COLUMN "{column}" {definition}'
+                    )
 
-            connection.commit()
+                    logger.info(
+                        "Added database column: %s.%s",
+                        table,
+                        column
+                    )
 
+        # --------------------------------------------------
+        # DATABASE INDEXES
+        # --------------------------------------------------
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_orders_user
+            ON orders(user_id)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_inventory_product
+            ON inventory(product_id)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_market_product
+            ON market_rate_details(product_id)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_products_farmer
+            ON products(farmer_id)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_cart_buyer
+            ON cart(buyer_id)
+        """)
+
+        connection.commit()
+
+    except Exception:
+        connection.rollback()
+        logger.exception("FreshTrack database initialization failed.")
+        raise
+
+    finally:
+        connection.close()
+
+    # --------------------------------------------------
+    # VERIFY DATABASE AFTER INITIALIZATION
+    # --------------------------------------------------
+
+    check_database()
+
+    # Create default administrator if configured.
     create_default_admin()
-    logger.info("FreshTrack database initialized.")
+
+    logger.info(
+        "FreshTrack database initialization completed: %s",
+        DATABASE_PATH
+    )
 
 
 def initialize_product_features(run_integrity_check=False):
+    """
+    Initialize product, farmer address and buyer cart features.
+    Existing records are preserved.
+    """
+
     if run_integrity_check:
         check_database()
 
-    with get_db() as connection:
+    connection = get_db()
+
+    try:
+        # Product columns
         ensure_column(connection, "products", "farmer_id", "INTEGER")
-        # Demo catalogue fields. Existing product rows are preserved.
         ensure_column(connection, "products", "rating", "REAL DEFAULT 0")
         ensure_column(connection, "products", "rating_count", "INTEGER DEFAULT 0")
+
+        # Farmer address columns
         ensure_column(connection, "users", "state", "TEXT")
         ensure_column(connection, "users", "district", "TEXT")
         ensure_column(connection, "users", "mandal", "TEXT")
         ensure_column(connection, "users", "village", "TEXT")
         ensure_column(connection, "users", "pincode", "TEXT")
 
+        # Buyer cart table
         connection.execute("""
             CREATE TABLE IF NOT EXISTS cart (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -506,26 +666,32 @@ def initialize_product_features(run_integrity_check=False):
             )
         """)
 
-        cart_columns = get_columns(connection, "cart")
-        product_columns = get_columns(connection, "products")
+        # Database indexes
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_products_farmer
+            ON products(farmer_id)
+        """)
 
-        logger.info("Existing cart columns: %s", cart_columns)
-
-        if "farmer_id" in product_columns:
-            connection.execute("""
-                CREATE INDEX IF NOT EXISTS idx_products_farmer
-                ON products(farmer_id)
-            """)
-
-        if "buyer_id" in cart_columns:
-            connection.execute("""
-                CREATE INDEX IF NOT EXISTS idx_cart_buyer
-                ON cart(buyer_id)
-            """)
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_cart_buyer
+            ON cart(buyer_id)
+        """)
 
         connection.commit()
 
-    logger.info("Product and cart database updates completed.")
+        logger.info(
+            "Product and cart database updates completed."
+        )
+
+    except Exception:
+        connection.rollback()
+        logger.exception(
+            "Product feature initialization failed."
+        )
+        raise
+
+    finally:
+        connection.close()
 
 
 # ==================================================
@@ -659,7 +825,17 @@ def seed_sample_products():
 # DEFAULT ADMIN ACCOUNT
 # ==================================================
 
+
+# ==================================================
+# DEFAULT ADMIN ACCOUNT
+# ==================================================
+
 def create_default_admin():
+    """
+    Create the default administrator account if it does not exist.
+    Existing administrator accounts are never overwritten.
+    """
+
     admin_email = os.getenv(
         "ADMIN_EMAIL",
         "admin@freshtrack.com"
@@ -667,37 +843,52 @@ def create_default_admin():
 
     admin_password = os.getenv("ADMIN_PASSWORD")
 
+    # Validate configuration
+    if not admin_email or "@" not in admin_email:
+        logger.error("Invalid ADMIN_EMAIL configuration.")
+        return
+
     if not admin_password:
         logger.warning(
             "ADMIN_PASSWORD is not configured. "
-            "Create the admin account manually or configure .env."
+            "Default admin account was not created."
         )
         return
 
-    existing = query_one(
-        "SELECT id FROM users WHERE email = ?",
-        (admin_email,)
-    )
-
-    if existing:
-        return
-
-    execute_sql(
-        """
-        INSERT INTO users
-        (name, email, password, role, created_at)
-        VALUES (?, ?, ?, ?, ?)
-        """,
-        (
-            "FreshTrack Administrator",
-            admin_email,
-            generate_password_hash(admin_password),
-            "admin",
-            datetime.now().isoformat()
+    try:
+        # Check existing administrator
+        existing = query_one(
+            "SELECT id, role FROM users WHERE email = ?",
+            (admin_email,)
         )
-    )
 
-    logger.info("Default admin account created.")
+        if existing:
+            logger.info(
+                "Admin email already exists. No account changes made."
+            )
+            return
+
+        # Create administrator with hashed password
+        execute_sql(
+            """
+            INSERT INTO users
+            (name, email, password, role, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                "FreshTrack Administrator",
+                admin_email,
+                generate_password_hash(admin_password),
+                "admin",
+                datetime.now().isoformat()
+            )
+        )
+
+        logger.info("Default admin account created successfully.")
+
+    except sqlite3.Error:
+        logger.exception("Failed to create default admin account.")
+        raise
 
 
 # ==================================================
@@ -2357,34 +2548,71 @@ def health():
 # INITIALIZE & RUN
 # ==================================================
 
+
+# ==================================================
+# APPLICATION INITIALIZATION
+# ==================================================
+
 def initialize_app():
-    logger.info("Starting FreshTrack.")
-    initialize_database(run_integrity_check=True)
-    initialize_product_features(run_integrity_check=False)
-    seed_sample_products()
-    logger.info("FreshTrack initialization completed.")
+    """
+    Initialize FreshTrack database and application features.
+    Runs when the application module is loaded.
+    """
+
+    try:
+        logger.info("Starting FreshTrack application.")
+
+        # Initialize database and migrations
+        initialize_database(run_integrity_check=True)
+
+        # Initialize product and cart features
+        initialize_product_features(run_integrity_check=False)
+
+        # Insert demo products if enabled
+        seed_sample_products()
+
+        logger.info(
+            "FreshTrack application initialization completed successfully."
+        )
+
+    except Exception:
+        logger.exception(
+            "FreshTrack application initialization failed."
+        )
+        raise
 
 
-# Initialize for both Gunicorn (Render) and local execution.
+# Initialize for Gunicorn and local execution
 initialize_app()
 
+
+# ==================================================
+# APPLICATION ENTRY POINT
+# ==================================================
 
 if __name__ == "__main__":
 
     port = int(os.getenv("PORT", "5000"))
-    debug_mode = os.getenv("FLASK_DEBUG", "false").lower() == "true"
+
+    debug_mode = (
+        os.getenv("FLASK_DEBUG", "false").strip().lower() == "true"
+    )
+
+    logger.info("Starting FreshTrack server on port %s", port)
 
     if socketio:
         socketio.run(
             app,
-            host="127.0.0.1",
+            host="0.0.0.0",
             port=port,
             debug=debug_mode,
             use_reloader=False
         )
+
     else:
         app.run(
-            host="127.0.0.1",
+            host="0.0.0.0",
             port=port,
-            debug=debug_mode
+            debug=debug_mode,
+            use_reloader=False
         )
