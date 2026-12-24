@@ -7,6 +7,7 @@ import hashlib
 import time
 import requests
 
+
 from pathlib import Path
 from datetime import datetime, timedelta
 from functools import wraps
@@ -104,11 +105,10 @@ ALLOWED_IMAGE_EXTENSIONS = {
 # EMAIL OTP CONFIGURATION
 # ==================================================
 
-OTP_TTL_SECONDS = 300          # OTP expires after 5 minutes
-OTP_MAX_ATTEMPTS = 5           # Maximum verification attempts
-OTP_RESEND_COOLDOWN = 30       # Minimum seconds between sends
+OTP_TTL_SECONDS = 300
+OTP_MAX_ATTEMPTS = 5
+OTP_RESEND_COOLDOWN = 30
 OTP_LENGTH = 6
-
 # ==================================================
 # OPTIONAL SOCKET.IO
 # ==================================================
@@ -1317,59 +1317,138 @@ def register():
         return redirect(url_for("register"))
 
 
+
 @app.route("/farmer/register", methods=["GET", "POST"])
 def farmer_register():
+
     if request.method == "GET":
         return render_template("farmer_register.html")
 
+    # Get form values
     name = request.form.get("name", "").strip()
     email = request.form.get("email", "").strip().lower()
     phone = request.form.get("phone", "").strip()
     password = request.form.get("password", "")
-    region = request.form.get("region", "").strip()
 
-    if not name or not email or not password:
+    state = request.form.get("state", "").strip()
+    district = request.form.get("district", "").strip()
+    mandal = request.form.get("mandal", "").strip()
+    village = request.form.get("village", "").strip()
+    pincode = request.form.get("pincode", "").strip()
+
+    # Validate required fields
+    if not all([
+        name, email, phone, password,
+        state, district, mandal, village, pincode
+    ]):
         flash("Please complete all required fields.", "error")
         return redirect(url_for("farmer_register"))
 
+    # Validate email
+    if "@" not in email or "." not in email.split("@")[-1]:
+        flash("Please enter a valid email address.", "error")
+        return redirect(url_for("farmer_register"))
+
+    # Validate phone
+    if not phone.isdigit() or len(phone) != 10:
+        flash("Enter a valid 10-digit mobile number.", "error")
+        return redirect(url_for("farmer_register"))
+
+    # Validate PIN code
+    if not pincode.isdigit() or len(pincode) != 6:
+        flash("Enter a valid 6-digit PIN code.", "error")
+        return redirect(url_for("farmer_register"))
+
+    # Validate password
     if len(password) < 8:
         flash("Password must contain at least 8 characters.", "error")
         return redirect(url_for("farmer_register"))
 
-    if query_one("SELECT id FROM users WHERE email = ?", (email,)):
-        flash("This email is already registered.", "error")
+    # Check email OTP verification
+    if session.get("email_verified") != email:
+        flash("Please verify your email using OTP.", "error")
         return redirect(url_for("farmer_register"))
 
+    # Check duplicate email
+    if query_one(
+        "SELECT id FROM users WHERE email = ?",
+        (email,)
+    ):
+        flash("This email is already registered. Please log in.", "error")
+        return redirect(url_for("login"))
+
     try:
+        password_hash = generate_password_hash(password)
+
         execute_sql(
             """
-            INSERT INTO users
-            (name, email, phone, password, role, region, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO users (
+                name,
+                email,
+                phone,
+                password,
+                role,
+                region,
+                state,
+                district,
+                mandal,
+                village,
+                pincode,
+                created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 name,
                 email,
                 phone,
-                generate_password_hash(password),
+                password_hash,
                 "farmer",
-                region,
+                district,
+                state,
+                district,
+                mandal,
+                village,
+                pincode,
                 datetime.now().isoformat()
             )
         )
-        send_email(
-            email,
-            "Traceroot Farmer Registration",
-            f"Hello {name},\n\nYour farmer account has been created."
+
+          # Clear OTP verification session after successful registration
+        session.pop("email_verified", None)
+        session.pop("pending_email_otp", None)
+        session.pop("otp_last_sent_email", None)
+        session.pop("otp_last_sent_at", None)
+        try:
+            send_email(
+                email,
+                "FreshTrack Farmer Registration",
+                (
+                    f"Hello {name},\n\n"
+                    "Your FreshTrack farmer account has been "
+                    "created successfully.\n\n"
+                    "You can now log in and upload fruits "
+                    "and vegetables.\n\n"
+                    "Thank you,\nFreshTrack Team"
+                )
+            )
+        except Exception:
+            logger.exception("Farmer welcome email failed.")
+
+        flash(
+            "Farmer registration successful. Please log in.",
+            "success"
         )
-        flash("Farmer registration successful. Please log in.", "success")
+
         return redirect(url_for("login"))
+
     except sqlite3.IntegrityError:
         flash("This email is already registered.", "error")
-        return redirect(url_for("farmer_register"))
+        return redirect(url_for("login"))
+
     except Exception:
         logger.exception("Farmer registration failed.")
-        flash("Farmer registration failed.", "error")
+        flash("Registration failed. Please try again.", "error")
         return redirect(url_for("farmer_register"))
 
 
@@ -1515,19 +1594,15 @@ def admin_dashboard():
 @app.post("/send-otp")
 def send_otp():
     try:
-        # Read request data
         data = read_request_data()
-
         email = str(data.get("email", "")).strip().lower()
 
-        # Validate email
         if not email or "@" not in email or len(email) > 254:
             return jsonify({
                 "success": False,
                 "message": "Enter a valid email address."
             }), 400
 
-        # Check resend cooldown
         previous_email = session.get("otp_last_sent_email")
         previous_time = float(session.get("otp_last_sent_at", 0) or 0)
 
@@ -1538,44 +1613,29 @@ def send_otp():
         if previous_email == email and remaining > 0:
             return jsonify({
                 "success": False,
-                "message": (
-                    f"Please wait {int(remaining) + 1} seconds "
-                    "before requesting another OTP."
-                )
+                "message": f"Please wait {int(remaining) + 1} seconds."
             }), 429
 
-        # Generate 6-digit OTP
         otp = f"{secrets.randbelow(10 ** OTP_LENGTH):0{OTP_LENGTH}d}"
 
-        # Prepare email
-        subject = "Traceroot Email Verification Code"
+        subject = "FreshTrack Email Verification Code"
 
         body = (
             f"Hello,\n\n"
-            f"Your Traceroot verification OTP is: {otp}\n\n"
-            f"This OTP expires in 5 minutes.\n\n"
+            f"Your FreshTrack verification OTP is: {otp}\n\n"
+            "This OTP expires in 5 minutes.\n"
             "Do not share this OTP with anyone.\n\n"
-            "If you did not request this code, ignore this email.\n\n"
-            "Regards,\n"
-            "Traceroot Team"
+            "Regards,\nFreshTrack Team"
         )
 
-        # Send email using Brevo
-        email_sent = send_email(
-            email,
-            subject,
-            body
-        )
+        email_sent = send_email(email, subject, body)
 
         if not email_sent:
-            logger.error("Failed to send OTP email to the requested address.")
-
             return jsonify({
                 "success": False,
-                "message": "Could not send verification email. Check Brevo configuration and verified sender."
+                "message": "Could not send OTP email. Check Brevo configuration."
             }), 503
 
-        # Store hashed OTP in session
         session.pop("email_verified", None)
 
         session["pending_email_otp"] = {
@@ -1587,104 +1647,128 @@ def send_otp():
             "attempts": 0
         }
 
-        # Store resend cooldown
         session["otp_last_sent_email"] = email
         session["otp_last_sent_at"] = time.time()
 
-        logger.info("OTP email request processed successfully.")
-
         return jsonify({
             "success": True,
-            "message": "Verification OTP sent successfully to your email."
+            "message": "OTP sent successfully."
         }), 200
 
     except Exception:
-        logger.exception("SEND OTP ROUTE ERROR")
-
+        logger.exception("SEND OTP ERROR")
         return jsonify({
             "success": False,
-            "message": "An internal error occurred while sending OTP."
+            "message": "Internal error while sending OTP."
         }), 500
  
 @app.post("/verify-otp")
 def verify_otp():
-    data = read_request_data()
+    try:
+        # Read request data
+        data = read_request_data()
 
-    email = str(data.get("email", "")).strip().lower()
-    code = str(data.get("otp", "")).strip()
+        email = str(data.get("email", "")).strip().lower()
+        code = str(data.get("otp", "")).strip()
 
-    # Validate email and OTP
-    if not email or "@" not in email or not code.isdigit() or len(code) != OTP_LENGTH:
-        return jsonify({
-            "success": False,
-            "message": "Enter a valid email address and 6-digit OTP."
-        }), 400
+        # Validate email and OTP
+        if (
+            not email
+            or "@" not in email
+            or len(email) > 254
+            or not code.isdigit()
+            or len(code) != OTP_LENGTH
+        ):
+            return jsonify({
+                "success": False,
+                "message": "Enter a valid email address and 6-digit OTP."
+            }), 400
 
-    # Get pending OTP from session
-    record = session.get("pending_email_otp")
+        # Get pending OTP from session
+        record = session.get("pending_email_otp")
 
-    if not record:
-        return jsonify({
-            "success": False,
-            "message": "Request an OTP first."
-        }), 400
+        if not record:
+            return jsonify({
+                "success": False,
+                "message": "OTP not found. Please request a new OTP."
+            }), 400
 
-    # Check email match
-    if record.get("email") != email:
-        return jsonify({
-            "success": False,
-            "message": "The email does not match the OTP request."
-        }), 400
+        # Check email match
+        if record.get("email") != email:
+            return jsonify({
+                "success": False,
+                "message": "Email does not match the OTP request."
+            }), 400
 
-    # Check expiry
-    if time.time() > float(record.get("expires_at", 0)):
+        # Check expiry
+        if time.time() > float(record.get("expires_at", 0)):
+            session.pop("pending_email_otp", None)
+
+            return jsonify({
+                "success": False,
+                "message": "OTP expired. Please request a new OTP."
+            }), 400
+
+        # Check maximum attempts
+        attempts = int(record.get("attempts", 0))
+
+        if attempts >= OTP_MAX_ATTEMPTS:
+            session.pop("pending_email_otp", None)
+
+            return jsonify({
+                "success": False,
+                "message": "Maximum OTP attempts reached. Request a new OTP."
+            }), 429
+
+        # Generate submitted OTP hash
+        submitted_hash = hashlib.sha256(
+            code.encode("utf-8")
+        ).hexdigest()
+
+        # Get stored OTP hash
+        expected_hash = str(record.get("code_hash", ""))
+
+        # Compare OTP hashes securely
+        if not secrets.compare_digest(
+            submitted_hash,
+            expected_hash
+        ):
+            record["attempts"] = attempts + 1
+            session["pending_email_otp"] = record
+
+            remaining_attempts = (
+                OTP_MAX_ATTEMPTS - record["attempts"]
+            )
+
+            return jsonify({
+                "success": False,
+                "message": (
+                    f"Incorrect OTP. {remaining_attempts} "
+                    "attempt(s) remaining."
+                )
+            }), 400
+
+        # OTP verification successful
+        session["email_verified"] = email
+
+        # Remove used OTP
         session.pop("pending_email_otp", None)
 
-        return jsonify({
-            "success": False,
-            "message": "OTP expired. Please request a new one."
-        }), 400
-
-    # Check maximum attempts
-    attempts = int(record.get("attempts", 0))
-
-    if attempts >= OTP_MAX_ATTEMPTS:
-        session.pop("pending_email_otp", None)
+        logger.info("Email OTP verified successfully.")
 
         return jsonify({
-            "success": False,
-            "message": "Too many incorrect attempts. Request a new OTP."
-        }), 429
+            "success": True,
+            "message": "Email verified successfully.",
+            "email": email
+        }), 200
 
-    # Compare OTP hashes
-    submitted_hash = hashlib.sha256(
-        code.encode("utf-8")
-    ).hexdigest()
-
-    expected_hash = str(record.get("code_hash", ""))
-
-    if not secrets.compare_digest(submitted_hash, expected_hash):
-        record["attempts"] = attempts + 1
-        session["pending_email_otp"] = record
-
-        remaining_attempts = OTP_MAX_ATTEMPTS - (attempts + 1)
+    except Exception:
+        logger.exception("VERIFY OTP ERROR")
 
         return jsonify({
             "success": False,
-            "message": f"Incorrect OTP. {remaining_attempts} attempt(s) remaining."
-        }), 400
-
-    # OTP verified successfully
-    session["email_verified"] = email
-    session.pop("pending_email_otp", None)
-
-    return jsonify({
-        "success": True,
-        "message": "Email verified successfully.",
-        "email": email
-    }), 200
-
-# ==================================================
+            "message": "Internal error during OTP verification."
+        }), 500
 # IMAGE & PRODUCT HELPERS
 # ==================================================
 

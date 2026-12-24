@@ -1,0 +1,319 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmer Registration | FreshTrack</title>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 25px 15px;
+            font-family: Arial, sans-serif;
+            background: #f0f7f1;
+        }
+
+        .container {
+            max-width: 650px;
+            margin: 20px auto;
+            padding: 28px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px #00000012;
+        }
+
+        h1 {
+            text-align: center;
+            color: #218044;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 25px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            margin-bottom: 12px;
+        }
+
+        .full { grid-column: 1 / -1; }
+
+        label { font-weight: 600; font-size: 14px; }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccd5ce;
+            border-radius: 6px;
+            font-size: 15px;
+        }
+
+        button {
+            padding: 12px;
+            border: 0;
+            border-radius: 6px;
+            color: white;
+            background: #218044;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:disabled {
+            opacity: .6;
+            cursor: not-allowed;
+        }
+
+        .otp-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .otp-row input { flex: 1; min-width: 0; }
+
+        .primary {
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        .secondary { background: #326cb3; }
+
+        .status { font-size: 14px; }
+        .success { color: green; }
+        .error { color: #c62828; }
+
+        .login {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .login a { color: #218044; }
+
+        @media(max-width: 550px) {
+            .grid { grid-template-columns: 1fr; }
+            .full { grid-column: auto; }
+            .container { padding: 20px; }
+            .otp-row { flex-direction: column; }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>Farmer Registration</h1>
+    <p class="subtitle">Join FreshTrack and sell your fresh produce.</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <p class="{{ 'success' if category == 'success' else 'error' }}">
+                {{ message }}
+            </p>
+        {% endfor %}
+    {% endwith %}
+
+    <form id="farmerForm"
+          method="POST"
+          action="{{ url_for('farmer_register') }}">
+
+        <div class="grid">
+
+            <div class="field full">
+                <label>Farmer Name *</label>
+                <input name="name" type="text" maxlength="100" required>
+            </div>
+
+            <div class="field full">
+                <label>Email Address *</label>
+                <input id="email" name="email" type="email"
+                       maxlength="254" required>
+            </div>
+
+            <div class="field full">
+                <button type="button" class="secondary"
+                        id="sendBtn" onclick="sendOTP()">
+                    Send Email OTP
+                </button>
+                <div id="otpStatus" class="status"></div>
+            </div>
+
+            <div class="field full">
+                <label>Email OTP *</label>
+                <div class="otp-row">
+                    <input id="otp" type="text"
+                           inputmode="numeric"
+                           maxlength="6"
+                           placeholder="Enter 6-digit OTP">
+                    <button type="button" class="secondary"
+                            id="verifyBtn" onclick="verifyOTP()">
+                        Verify OTP
+                    </button>
+                </div>
+                <div id="verifyStatus" class="status"></div>
+            </div>
+
+            <div class="field">
+                <label>Mobile Number *</label>
+                <input name="phone" type="tel"
+                       inputmode="numeric" maxlength="10" required>
+            </div>
+
+            <div class="field">
+                <label>Password *</label>
+                <input name="password" type="password"
+                       minlength="8" required>
+            </div>
+
+            <div class="field">
+                <label>State *</label>
+                <input name="state" type="text" required>
+            </div>
+
+            <div class="field">
+                <label>District *</label>
+                <input name="district" type="text" required>
+            </div>
+
+            <div class="field">
+                <label>Mandal *</label>
+                <input name="mandal" type="text" required>
+            </div>
+
+            <div class="field">
+                <label>Village *</label>
+                <input name="village" type="text" required>
+            </div>
+
+            <div class="field full">
+                <label>PIN Code *</label>
+                <input name="pincode" type="text"
+                       inputmode="numeric" maxlength="6" required>
+            </div>
+
+        </div>
+
+        <button class="primary" type="submit">
+            Register as Farmer
+        </button>
+
+    </form>
+
+    <div class="login">
+        Already registered?
+        <a href="{{ url_for('login') }}">Login here</a>
+    </div>
+
+</div>
+
+<script>
+let emailVerified = false;
+
+async function sendOTP() {
+    const email = document.getElementById("email").value.trim().toLowerCase();
+
+    if (!email) {
+        showStatus("otpStatus", "Enter your email first.", false);
+        return;
+    }
+
+    emailVerified = false;
+
+    const button = document.getElementById("sendBtn");
+    button.disabled = true;
+
+    try {
+        const response = await fetch("/send-otp", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({email: email})
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || data.success === false) {
+            throw new Error(data.message || "OTP could not be sent.");
+        }
+
+        showStatus("otpStatus",
+            data.message || "OTP sent to your email.", true);
+
+    } catch (error) {
+        showStatus("otpStatus", error.message, false);
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function verifyOTP() {
+    const email = document.getElementById("email").value.trim().toLowerCase();
+    const otp = document.getElementById("otp").value.trim();
+
+    if (!email || !/^\d{6}$/.test(otp)) {
+        showStatus("verifyStatus",
+            "Enter your email and 6-digit OTP.", false);
+        return;
+    }
+
+    const button = document.getElementById("verifyBtn");
+    button.disabled = true;
+
+    try {
+        const response = await fetch("/verify-otp", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({email: email, otp: otp})
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || data.success === false) {
+            throw new Error(data.message || "OTP verification failed.");
+        }
+
+        emailVerified = true;
+
+        showStatus("verifyStatus",
+            data.message || "Email verified successfully.", true);
+
+    } catch (error) {
+        emailVerified = false;
+        showStatus("verifyStatus", error.message, false);
+    } finally {
+        button.disabled = false;
+    }
+}
+
+function showStatus(id, message, success) {
+    const element = document.getElementById(id);
+    element.textContent = message;
+    element.className = "status " + (success ? "success" : "error");
+}
+
+document.getElementById("email").addEventListener("input", function() {
+    emailVerified = false;
+    document.getElementById("verifyStatus").textContent = "";
+});
+
+document.getElementById("farmerForm").addEventListener("submit", function(event) {
+    if (!emailVerified) {
+        event.preventDefault();
+        showStatus("verifyStatus",
+            "Please verify your email before registration.", false);
+    }
+});
+</script>
+
+</body>
+</html>
