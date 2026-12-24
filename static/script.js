@@ -94,23 +94,36 @@
         return date.toLocaleDateString("en-IN");
     }
 
-    function getProductImage(image) {
-        if (!image) {
-            return FALLBACK_IMAGE;
-        }
-
-        const value = String(image).trim();
-
-        if (/^https?:\/\//i.test(value)) {
-            return value;
-        }
-
-        if (value.startsWith("/")) {
-            return value;
-        }
-
-        return "/static/" + value.replace(/^static\//, "");
+function getProductImage(image) {
+    if (!image) {
+        return FALLBACK_IMAGE;
     }
+
+    const value = String(image).trim();
+
+    // External image URLs
+    if (/^https?:\/\//i.test(value)) {
+        return value;
+    }
+
+    // Already using the Flask image route
+    if (value.startsWith("/product-images/")) {
+        return value;
+    }
+
+    // Extract filename from old or new database paths
+    const filename = value
+        .replace(/^\/?static\//, "")
+        .replace(/^\/?uploads\/products\//, "")
+        .split("/")
+        .pop();
+
+    if (!filename) {
+        return FALLBACK_IMAGE;
+    }
+
+    return "/product-images/" + encodeURIComponent(filename);
+}
 
     async function apiRequest(url, options = {}) {
         const response = await fetch(url, {

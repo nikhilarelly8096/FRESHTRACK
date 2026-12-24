@@ -11,7 +11,6 @@ from pathlib import Path
 from datetime import datetime, timedelta
 from functools import wraps
 
-from dotenv import load_dotenv
 
 from flask import (
     Flask,
@@ -21,9 +20,11 @@ from flask import (
     url_for,
     session,
     flash,
-    jsonify
+    jsonify,
+    send_from_directory
 )
 
+from dotenv import load_dotenv
 from werkzeug.security import (
     generate_password_hash,
     check_password_hash
@@ -35,9 +36,16 @@ from werkzeug.utils import secure_filename
 # CONFIGURATION
 # ==================================================
 
+
+
+# ==================================================
+# CONFIGURATION
+# ==================================================
+
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
+# Database configuration
 DATABASE_PATH = Path(
     os.getenv("DATABASE_PATH", "freshtrack.db")
 )
@@ -47,16 +55,29 @@ if not DATABASE_PATH.is_absolute():
 
 DATABASE_PATH = DATABASE_PATH.resolve()
 
+# Create database directory if missing
+DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("FreshTrack")
 
-SECRET_KEY = os.getenv("SECRET_KEY") or os.getenv("FLASK_SECRET_KEY")
+logger.info("FreshTrack database location: %s", DATABASE_PATH)
+
+
+SECRET_KEY = (
+    os.getenv("SECRET_KEY")
+    or os.getenv("FLASK_SECRET_KEY")
+)
 
 if not SECRET_KEY:
-    SECRET_KEY = secrets.token_hex(32)
-    logger.warning("Temporary SECRET_KEY generated.")
+    raise RuntimeError(
+        "SECRET_KEY is missing. Configure it in Render environment variables."
+    )
 
 app = Flask(__name__)
+
+# Maximum upload size: 5 MB
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 app.secret_key = SECRET_KEY
 
 app.config["SESSION_COOKIE_HTTPONLY"] = True
@@ -65,14 +86,20 @@ app.config["SESSION_COOKIE_SECURE"] = (
     os.getenv("COOKIE_SECURE", "false").lower() == "true"
 )
 
-UPLOAD_FOLDER = BASE_DIR / "static" / "uploads" / "products"
+UPLOAD_FOLDER = Path(
+    os.getenv(
+        "UPLOAD_FOLDER",
+        str(BASE_DIR / "static" / "uploads" / "products")
+    )
+)
+
 UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
+
 app.config["UPLOAD_FOLDER"] = str(UPLOAD_FOLDER)
 
 ALLOWED_IMAGE_EXTENSIONS = {
     "png", "jpg", "jpeg", "webp"
 }
-
 # ==================================================
 # EMAIL OTP CONFIGURATION
 # ==================================================
@@ -1095,39 +1122,58 @@ def farmer_required(function):
 
 
 # ==================================================
-# EMAIL SERVICE
+#  
+
+# ==================================================
+# EMAIL SERVICE - BREVO API
 # ==================================================
 
-
 def send_email(to_email, subject, body):
-    api_key = os.getenv("BREVO_API_KEY")
-    sender_email = os.getenv("BREVO_SENDER_EMAIL")
-    sender_name = os.getenv("BREVO_SENDER_NAME", "FreshTrack")
+    """Send transactional emails through the Brevo API."""
 
-    if not api_key or not sender_email:
-        logger.error("Brevo configuration is missing.")
+    api_key = (os.getenv("BREVO_API_KEY") or "").strip()
+    sender_email = (os.getenv("BREVO_SENDER_EMAIL") or "").strip()
+    sender_name = (
+        os.getenv("BREVO_SENDER_NAME") or "FreshTrack"
+    ).strip()
+
+    # 1. Validate configuration
+    if not api_key:
+        logger.error("BREVO_API_KEY is missing.")
         return False
 
+    if not sender_email or "@" not in sender_email:
+        logger.error("BREVO_SENDER_EMAIL is missing or invalid.")
+        return False
+
+    if not to_email or "@" not in to_email:
+        logger.error("Recipient email is invalid.")
+        return False
+
+    # 2. Brevo API endpoint
     url = "https://api.brevo.com/v3/smtp/email"
 
+    # 3. API headers
     headers = {
         "accept": "application/json",
         "api-key": api_key,
         "content-type": "application/json"
     }
 
+    # 4. Email payload
     payload = {
         "sender": {
             "name": sender_name,
             "email": sender_email
         },
         "to": [
-            {"email": to_email}
+            {"email": to_email.strip()}
         ],
         "subject": subject,
         "textContent": body
     }
 
+    # 5. Send email
     try:
         response = requests.post(
             url,
@@ -1136,22 +1182,39 @@ def send_email(to_email, subject, body):
             timeout=20
         )
 
+        logger.info(
+            "Brevo API HTTP status: %s",
+            response.status_code
+        )
+
+        # 6. Successful response
         if response.status_code in (200, 201, 202):
-            logger.info("Brevo email sent successfully.")
+            logger.info("Brevo accepted the email request.")
             return True
 
+        # 7. Failed response
         logger.error(
-            "BREVO FAILURE | Status: %s | Details: %s",
+            "BREVO EMAIL FAILURE | Status: %s | Response: %s",
             response.status_code,
-            response.text
-
+            response.text[:1000]
         )
+
         return False
 
+    # 8. Handle timeout
+    except requests.Timeout:
+        logger.error("Brevo API request timed out.")
+        return False
+
+    # 9. Handle connection errors
     except requests.RequestException:
-        logger.exception("Brevo connection failed.")
+        logger.exception("Brevo API connection failed.")
         return False
 
+    # 10. Handle unexpected errors
+    except Exception:
+        logger.exception("Unexpected email service error.")
+        return False
 
 # ==================================================
 # AUTH & DASHBOARD ROUTES
@@ -1632,20 +1695,31 @@ def allowed_image(filename):
     return extension in ALLOWED_IMAGE_EXTENSIONS
 
 
+
 def save_product_image(file):
     if not file or not file.filename:
         return None
+
     if not allowed_image(file.filename):
-        raise ValueError("Only PNG, JPG, JPEG and WEBP images are allowed.")
+        raise ValueError(
+            "Only PNG, JPG, JPEG and WEBP images are allowed."
+        )
 
     original_name = secure_filename(file.filename)
-    if not original_name:
+
+    if not original_name or "." not in original_name:
         raise ValueError("Invalid image filename.")
 
     extension = original_name.rsplit(".", 1)[1].lower()
+
     filename = f"{secrets.token_hex(16)}.{extension}"
-    file.save(UPLOAD_FOLDER / filename)
-    return f"uploads/products/{filename}"
+
+    file_path = UPLOAD_FOLDER / filename
+    file.save(file_path)
+
+    # Store only the generated filename in the database.
+    return filename
+
 
 
 def build_product_response(product):
@@ -2666,6 +2740,8 @@ def health():
 # ==================================================
 
 
+
+# Your next existing route/function starts here
 # ==================================================
 # APPLICATION INITIALIZATION
 # ==================================================
@@ -2699,8 +2775,26 @@ def initialize_app():
         raise
 
 
+
 # Initialize for Gunicorn and local execution
 initialize_app()
+
+
+# ==================================================
+# PRODUCT IMAGE SERVING ROUTE
+# ==================================================
+
+@app.route("/product-images/<filename>")
+def product_image(filename):
+    return send_from_directory(
+        app.config["UPLOAD_FOLDER"],
+        filename
+    )
+
+
+# ==================================================
+# APPLICATION ENTRY POINT
+# ==================================================
 
 
 # ==================================================
