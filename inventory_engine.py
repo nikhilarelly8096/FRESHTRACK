@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 BASE_DIR = Path(__file__).resolve().parent
 
 DB_PATH = Path(
-    os.getenv("DATABASE_PATH", str(BASE_DIR / "freshtrack.db"))
+    os.getenv("DATABASE_PATH", str(BASE_DIR / "Traceroot.db"))
 )
 
 
@@ -315,7 +315,7 @@ def get_low_stock(threshold=10):
 
 
 if __name__ == "__main__":
-    print("\n========== FRESHTRACK INVENTORY ==========")
+    print("\n========== Traceroot INVENTORY ==========")
 
     print("\nCURRENT INVENTORY:")
 

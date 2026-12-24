@@ -1,6 +1,6 @@
 
 """
-FreshTrack Dynamic Pricing Engine
+Traceroot Dynamic Pricing Engine
 
 Calculates a suggested selling price using:
 - Market price per kg

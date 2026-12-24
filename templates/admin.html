@@ -6,7 +6,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FreshTrack | Admin Dashboard</title>
+    <title>Traceroot | Admin Dashboard</title>
 
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 
@@ -320,7 +320,7 @@
             <div>
                 <button class="button mobile-menu" onclick="toggleSidebar()">☰</button>
                 <h1 id="pageTitle">Dashboard Overview</h1>
-                <div class="muted">Manage your FreshTrack platform</div>
+                <div class="muted">Manage your Traceroot platform</div>
             </div>
 
             <button class="button secondary" onclick="refreshCurrentSection()">↻ Refresh</button>
@@ -636,7 +636,7 @@
                 <div class="panel-header">
                     <div>
                         <h2>Market Price Monitoring</h2>
-                        <p class="muted">Compare FreshTrack selling prices with mandi market rates.</p>
+                        <p class="muted">Compare Traceroot selling prices with mandi market rates.</p>
                     </div>
 
                     <button class="button" onclick="syncMarketPrices()">↻ Sync Market Data</button>
@@ -821,7 +821,7 @@
         };
 
         document.getElementById("pageTitle").textContent =
-            titles[section] || "FreshTrack Admin";
+            titles[section] || "Traceroot Admin";
 
         if (window.innerWidth <= 700) {
             document.getElementById("sidebar").classList.remove("open");

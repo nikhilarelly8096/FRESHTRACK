@@ -7,11 +7,11 @@ from email.message import EmailMessage
 load_dotenv()
 
 msg = EmailMessage()
-msg["Subject"] = "FreshTrack Email Test"
+msg["Subject"] = "Traceroot Email Test"
 msg["From"] = os.getenv("MAIL_USERNAME")
 msg["To"] = os.getenv("MAIL_USERNAME")
 msg.set_content(
-    "Congratulations! FreshTrack email notifications are working."
+    "Congratulations! Traceroot email notifications are working."
 )
 
 try:

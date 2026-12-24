@@ -1,7 +1,7 @@
 
 
 /* ==========================================
-   FRESHTRACK ADMIN DASHBOARD
+   Traceroot ADMIN DASHBOARD
    API + CHARTS + SOCKET.IO
 ========================================== */
 
@@ -619,11 +619,11 @@ function initializeSocket() {
     });
 
     socket.on("connect", () => {
-        console.log("FreshTrack live connection established.");
+        console.log("Traceroot live connection established.");
     });
 
     socket.on("disconnect", () => {
-        console.log("FreshTrack live connection disconnected.");
+        console.log("Traceroot live connection disconnected.");
     });
 
     socket.on("new_order", () => {
@@ -687,5 +687,5 @@ document.addEventListener("DOMContentLoaded", () => {
         demandHours.addEventListener("change", loadDemand);
     }
 
-    console.log("FreshTrack Admin Dashboard initialized.");
+    console.log("Traceroot Admin Dashboard initialized.");
 });

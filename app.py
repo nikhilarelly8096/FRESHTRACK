@@ -47,7 +47,7 @@ load_dotenv(BASE_DIR / ".env")
 
 # Database configuration
 DATABASE_PATH = Path(
-    os.getenv("DATABASE_PATH", "freshtrack.db")
+    os.getenv("DATABASE_PATH", "Traceroot.db")
 )
 
 if not DATABASE_PATH.is_absolute():
@@ -59,9 +59,9 @@ DATABASE_PATH = DATABASE_PATH.resolve()
 DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("FreshTrack")
+logger = logging.getLogger("Traceroot")
 
-logger.info("FreshTrack database location: %s", DATABASE_PATH)
+logger.info("Traceroot database location: %s", DATABASE_PATH)
 
 
 SECRET_KEY = (
@@ -215,7 +215,7 @@ def check_database():
         )
 
         raise sqlite3.DatabaseError(
-            f"FreshTrack cannot safely use database "
+            f"Traceroot cannot safely use database "
             f"'{DATABASE_PATH}'. SQLite reported: {exc}"
         ) from exc
 
@@ -291,7 +291,7 @@ def execute_sql(sql, params=()):
 
 def initialize_database(run_integrity_check=True):
     """
-    Initialize FreshTrack SQLite database.
+    Initialize Traceroot SQLite database.
     Create missing tables and preserve existing records.
     """
 
@@ -311,7 +311,7 @@ def initialize_database(run_integrity_check=True):
 
     if not db_exists:
         logger.warning(
-            "Database not found. Creating FreshTrack database: %s",
+            "Database not found. Creating Traceroot database: %s",
             DATABASE_PATH
         )
 
@@ -636,7 +636,7 @@ def initialize_database(run_integrity_check=True):
 
     except Exception:
         connection.rollback()
-        logger.exception("FreshTrack database initialization failed.")
+        logger.exception("Traceroot database initialization failed.")
         raise
 
     finally:
@@ -652,7 +652,7 @@ def initialize_database(run_integrity_check=True):
     create_default_admin()
 
     logger.info(
-        "FreshTrack database initialization completed: %s",
+        "Traceroot database initialization completed: %s",
         DATABASE_PATH
     )
 
@@ -734,13 +734,13 @@ def seed_sample_products():
     These are demo prices, not live market prices.
     Existing farmer products are never modified.
 
-    Set FRESHTRACK_SEED_DEMO_PRODUCTS=false to disable.
+    Set Traceroot_SEED_DEMO_PRODUCTS=false to disable.
     """
 
     disabled_values = ("0", "false", "no", "off")
 
     if os.getenv(
-        "FRESHTRACK_SEED_DEMO_PRODUCTS", "true"
+        "Traceroot_SEED_DEMO_PRODUCTS", "true"
     ).strip().lower() in disabled_values:
         logger.info("Demo product seeding disabled.")
         return
@@ -800,7 +800,7 @@ def seed_sample_products():
             WHERE name = ?
             LIMIT 1
             """,
-            ("FreshTrack Demo Warehouse",)
+            ("Traceroot Demo Warehouse",)
         ).fetchone()
 
         if warehouse:
@@ -812,7 +812,7 @@ def seed_sample_products():
                 VALUES (?, ?, ?)
                 """,
                 (
-                    "FreshTrack Demo Warehouse",
+                    "Traceroot Demo Warehouse",
                     "Hyderabad, Telangana, India",
                     now
                 )
@@ -932,13 +932,13 @@ def seed_sample_products():
                             name,
                             "Telangana",
                             "Hyderabad",
-                            "FreshTrack Demo Market",
+                            "Traceroot Demo Market",
                             round(rate_per_kg * 95, 2),
                             round(rate_per_kg * 105, 2),
                             round(rate_per_kg * 100, 2),
                             rate_per_kg,
                             today,
-                            "FreshTrack Demo Seed (illustrative)",
+                            "Traceroot Demo Seed (illustrative)",
                             now
                         )
                     )
@@ -982,7 +982,7 @@ def create_default_admin():
 
     admin_email = os.getenv(
         "ADMIN_EMAIL",
-        "admin@freshtrack.com"
+        "admin@Traceroot.com"
     ).strip().lower()
 
     admin_password = os.getenv("ADMIN_PASSWORD")
@@ -1020,7 +1020,7 @@ def create_default_admin():
             VALUES (?, ?, ?, ?, ?)
             """,
             (
-                "FreshTrack Administrator",
+                "Traceroot Administrator",
                 admin_email,
                 generate_password_hash(admin_password),
                 "admin",
@@ -1134,7 +1134,7 @@ def send_email(to_email, subject, body):
     api_key = (os.getenv("BREVO_API_KEY") or "").strip()
     sender_email = (os.getenv("BREVO_SENDER_EMAIL") or "").strip()
     sender_name = (
-        os.getenv("BREVO_SENDER_NAME") or "FreshTrack"
+        os.getenv("BREVO_SENDER_NAME") or "Traceroot"
     ).strip()
 
     # 1. Validate configuration
@@ -1293,8 +1293,8 @@ def register():
         )
         send_email(
             email,
-            "Welcome to FreshTrack",
-            f"Hello {name},\n\nYour FreshTrack account has been created."
+            "Welcome to Traceroot",
+            f"Hello {name},\n\nYour Traceroot account has been created."
         )
         session.pop("email_verified", None)
         session.pop("pending_email_otp", None)
@@ -1359,7 +1359,7 @@ def farmer_register():
         )
         send_email(
             email,
-            "FreshTrack Farmer Registration",
+            "Traceroot Farmer Registration",
             f"Hello {name},\n\nYour farmer account has been created."
         )
         flash("Farmer registration successful. Please log in.", "success")
@@ -1548,16 +1548,16 @@ def send_otp():
         otp = f"{secrets.randbelow(10 ** OTP_LENGTH):0{OTP_LENGTH}d}"
 
         # Prepare email
-        subject = "FreshTrack Email Verification Code"
+        subject = "Traceroot Email Verification Code"
 
         body = (
             f"Hello,\n\n"
-            f"Your FreshTrack verification OTP is: {otp}\n\n"
+            f"Your Traceroot verification OTP is: {otp}\n\n"
             f"This OTP expires in 5 minutes.\n\n"
             "Do not share this OTP with anyone.\n\n"
             "If you did not request this code, ignore this email.\n\n"
             "Regards,\n"
-            "FreshTrack Team"
+            "Traceroot Team"
         )
 
         # Send email using Brevo
@@ -2258,13 +2258,13 @@ def orders_collection():
 
         send_email(
             user["email"],
-            "FreshTrack Order Confirmation",
+            "Traceroot Order Confirmation",
             (
                 f"Hello {user['name']},\n\n"
-                "Your FreshTrack order has been received.\n"
+                "Your Traceroot order has been received.\n"
                 f"Order IDs: {created_orders}\n"
                 f"Delivery address: {delivery_location}\n\n"
-                "Thank you for using FreshTrack."
+                "Thank you for using Traceroot."
             )
         )
         return jsonify({
@@ -2653,7 +2653,7 @@ def forgot_password():
         reset_url = url_for("reset_password", token=token, _external=True)
         send_email(
             user["email"],
-            "FreshTrack Password Reset",
+            "Traceroot Password Reset",
             (
                 f"Hello {user['name']},\n\n"
                 "Use the following link to reset your password:\n"
@@ -2721,7 +2721,7 @@ def health():
 
         return jsonify({
             "success": True,
-            "application": "FreshTrack",
+            "application": "Traceroot",
             "database": "connected",
             "time": datetime.now().isoformat()
         })
@@ -2729,7 +2729,7 @@ def health():
         logger.exception("Health check failed.")
         return jsonify({
             "success": False,
-            "application": "FreshTrack",
+            "application": "Traceroot",
             "database": "disconnected"
         }), 503
 
@@ -2748,12 +2748,12 @@ def health():
 
 def initialize_app():
     """
-    Initialize FreshTrack database and application features.
+    Initialize Traceroot database and application features.
     Runs when the application module is loaded.
     """
 
     try:
-        logger.info("Starting FreshTrack application.")
+        logger.info("Starting Traceroot application.")
 
         # Initialize database and migrations
         initialize_database(run_integrity_check=True)
@@ -2765,12 +2765,12 @@ def initialize_app():
         seed_sample_products()
 
         logger.info(
-            "FreshTrack application initialization completed successfully."
+            "Traceroot application initialization completed successfully."
         )
 
     except Exception:
         logger.exception(
-            "FreshTrack application initialization failed."
+            "Traceroot application initialization failed."
         )
         raise
 
@@ -2809,7 +2809,7 @@ if __name__ == "__main__":
         os.getenv("FLASK_DEBUG", "false").strip().lower() == "true"
     )
 
-    logger.info("Starting FreshTrack server on port %s", port)
+    logger.info("Starting Traceroot server on port %s", port)
 
     if socketio:
         socketio.run(

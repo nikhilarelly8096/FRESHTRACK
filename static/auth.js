@@ -1,6 +1,6 @@
 
 /* ==========================================
-   FRESHTRACK AUTHENTICATION JAVASCRIPT
+   Traceroot AUTHENTICATION JAVASCRIPT
    Registration Form Validation
 ========================================== */
 
@@ -198,7 +198,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     console.log(
-        "FreshTrack authentication JavaScript loaded."
+        "Traceroot authentication JavaScript loaded."
     );
 
 });

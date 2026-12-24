@@ -35,7 +35,7 @@ with get_db() as conn:
             VALUES (?, ?, ?, ?)
             """,
             (
-                "FreshTrack Admin",
+                "Traceroot Admin",
                 email,
                 generate_password_hash(password),
                 "admin"

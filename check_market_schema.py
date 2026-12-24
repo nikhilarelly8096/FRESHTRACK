@@ -3,10 +3,10 @@ import sqlite3
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR / "freshtrack.db"
+DB_PATH = BASE_DIR / "Traceroot.db"
 
 if not DB_PATH.exists():
-    print("ERROR: freshtrack.db not found!")
+    print("ERROR: Traceroot.db not found!")
     raise SystemExit(1)
 
 connection = sqlite3.connect(DB_PATH)

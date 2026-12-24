@@ -3,7 +3,7 @@ import sqlite3
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR / "freshtrack.db"
+DB_PATH = BASE_DIR / "Traceroot.db"
 
 products = [
     ("Tomato", "Vegetable", "kg", 30, "https://images.unsplash.com/photo-1546094096-0df4bcaaa337?w=500"),

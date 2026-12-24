@@ -6,7 +6,7 @@ from app import DATABASE_PATH, initialize_database
 
 logging.basicConfig(level=logging.INFO)
 
-def create_freshtrack_database():
+def create_Traceroot_database():
     try:
         DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
 
@@ -16,11 +16,11 @@ def create_freshtrack_database():
 
         print("SQLite database file created.")
 
-        # Create all FreshTrack tables
+        # Create all Traceroot tables
         initialize_database()
 
         print("\n================================")
-        print("FRESHTRACK DATABASE CREATED!")
+        print("Traceroot DATABASE CREATED!")
         print("================================")
         print("Database:", DATABASE_PATH)
         print("Status: SUCCESS")
@@ -30,4 +30,4 @@ def create_freshtrack_database():
         raise
 
 if __name__ == "__main__":
-    create_freshtrack_database()
+    create_Traceroot_database()

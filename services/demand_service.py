@@ -21,7 +21,7 @@ load_dotenv(BASE_DIR / ".env")
 
 database_setting = os.getenv(
     "DATABASE_PATH",
-    "freshtrack.db"
+    "Traceroot.db"
 )
 
 DB_PATH = Path(database_setting)
@@ -451,7 +451,7 @@ def regional_demand(hours=24):
 if __name__ == "__main__":
 
     print("\n================================")
-    print("FRESHTRACK DEMAND ENGINE")
+    print("Traceroot DEMAND ENGINE")
     print("================================")
 
     print("\nDatabase:", DB_PATH)

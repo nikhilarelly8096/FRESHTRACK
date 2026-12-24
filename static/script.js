@@ -1,8 +1,8 @@
 
 /* ==========================================================
-   FRESHTRACK - MAIN JAVASCRIPT
+   Traceroot - MAIN JAVASCRIPT
    Products | Search | Categories | Cart | Market Rates
-   Compatible with the FreshTrack Flask API
+   Compatible with the Traceroot Flask API
 ========================================================== */
 
 (function () {
@@ -191,7 +191,7 @@ function getProductImage(image) {
         const category = escapeHtml(product.category || "Produce");
         const unit = escapeHtml(product.unit || "kg");
         const description = escapeHtml(
-            product.description || "Fresh produce from FreshTrack."
+            product.description || "Fresh produce from Traceroot."
         );
 
         const image = escapeHtml(getProductImage(product.image));
@@ -330,7 +330,7 @@ function getProductImage(image) {
             );
 
         } catch (error) {
-            console.error("FreshTrack product error:", error);
+            console.error("Traceroot product error:", error);
 
             productGrid.innerHTML = `
                 <div class="empty-state">
@@ -683,7 +683,7 @@ function getProductImage(image) {
        12. INITIALIZE APP
     ========================= */
 
-    function initializeFreshTrack() {
+    function initializeTraceroot() {
         initializeNavigation();
         initializeSearch();
         initializeCategories();
@@ -706,10 +706,10 @@ function getProductImage(image) {
     if (document.readyState === "loading") {
         document.addEventListener(
             "DOMContentLoaded",
-            initializeFreshTrack
+            initializeTraceroot
         );
     } else {
-        initializeFreshTrack();
+        initializeTraceroot();
     }
 
 })();

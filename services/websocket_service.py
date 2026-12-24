@@ -24,16 +24,16 @@ def register_socket_events(socketio):
 
         emit("connection_status", {
             "status": "connected",
-            "message": "FreshTrack live connection established",
+            "message": "Traceroot live connection established",
             "timestamp": current_timestamp()
         })
 
-        print("FreshTrack WebSocket client connected")
+        print("Traceroot WebSocket client connected")
 
     @socketio.on("disconnect")
     def handle_disconnect(reason=None):
         leave_room(ADMIN_ROOM)
-        print("FreshTrack WebSocket client disconnected")
+        print("Traceroot WebSocket client disconnected")
 
 
 def broadcast_event(socketio, event_name, data):

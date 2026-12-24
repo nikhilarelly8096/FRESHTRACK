@@ -3,7 +3,7 @@
 "use strict";
 
 // ========================================
-// FRESHTRACK ADMIN DASHBOARD
+// Traceroot ADMIN DASHBOARD
 // ========================================
 
 const API = {
@@ -218,7 +218,7 @@ function openSection(section) {
         demand: "Regional Demand Analytics"
     };
 
-    $("pageTitle").textContent = titles[section] || "FreshTrack Admin";
+    $("pageTitle").textContent = titles[section] || "Traceroot Admin";
 
     loadSection(section);
 }

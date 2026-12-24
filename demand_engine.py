@@ -18,14 +18,14 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
 DB_PATH = Path(
-    os.getenv("DATABASE_PATH", str(BASE_DIR / "freshtrack.db"))
+    os.getenv("DATABASE_PATH", str(BASE_DIR / "Traceroot.db"))
 )
 
 if not DB_PATH.is_absolute():
     DB_PATH = BASE_DIR / DB_PATH
 
 logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("FreshTrackDemand")
+logger = logging.getLogger("TracerootDemand")
 
 
 # ==========================================
@@ -265,7 +265,7 @@ def get_product_demand(product_id, hours=24):
 if __name__ == "__main__":
 
     print("================================")
-    print("       FRESHTRACK DEMAND")
+    print("       Traceroot DEMAND")
     print("================================")
 
     print("Database:", DB_PATH)

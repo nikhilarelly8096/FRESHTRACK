@@ -9,7 +9,7 @@ from datetime import date
 BASE_DIR = Path(__file__).resolve().parent
 
 DB_PATH = Path(
-    os.getenv("DATABASE_PATH", str(BASE_DIR / "freshtrack.db"))
+    os.getenv("DATABASE_PATH", str(BASE_DIR / "Traceroot.db"))
 )
 
 
@@ -239,7 +239,7 @@ def get_shipment_route(
 
 if __name__ == "__main__":
 
-    print("\n========== FRESHTRACK ROUTING ==========")
+    print("\n========== Traceroot ROUTING ==========")
 
     # Example customer location: Hyderabad
     # Replace these example coordinates when testing.

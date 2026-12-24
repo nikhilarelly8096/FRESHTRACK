@@ -5,14 +5,14 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 
-SOURCE_DB = BASE_DIR / "freshtrack.db"
+SOURCE_DB = BASE_DIR / "Traceroot.db"
 RECOVERY_DIR = BASE_DIR / "database_backup" / "recovery"
-RECOVERED_DB = RECOVERY_DIR / "freshtrack_recovered.db"
+RECOVERED_DB = RECOVERY_DIR / "Traceroot_recovered.db"
 
 RECOVERY_DIR.mkdir(parents=True, exist_ok=True)
 
 print("=" * 55)
-print("FRESHTRACK DATABASE RECOVERY")
+print("Traceroot DATABASE RECOVERY")
 print("=" * 55)
 
 if not SOURCE_DB.exists():
@@ -29,7 +29,7 @@ if RECOVERED_DB.exists():
     )
 
 # Create a byte-for-byte backup before recovery.
-backup = RECOVERY_DIR / "freshtrack_original_backup.db"
+backup = RECOVERY_DIR / "Traceroot_original_backup.db"
 
 if not backup.exists():
     import shutil

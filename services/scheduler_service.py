@@ -18,7 +18,7 @@ logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(message)s"
 )
 
-logger = logging.getLogger("FreshTrackScheduler")
+logger = logging.getLogger("TracerootScheduler")
 
 SYNC_INTERVAL_HOURS = int(
     os.getenv("MARKET_SYNC_INTERVAL_HOURS", "6")
@@ -80,7 +80,7 @@ def start_scheduler():
     global _scheduler_started
 
     if _scheduler_started or scheduler.running:
-        logger.info("FreshTrack scheduler is already running.")
+        logger.info("Traceroot scheduler is already running.")
         return
 
     if SYNC_INTERVAL_HOURS < 1:
@@ -94,8 +94,8 @@ def start_scheduler():
             hours=SYNC_INTERVAL_HOURS,
             timezone="Asia/Kolkata"
         ),
-        id="freshtrack_market_price_sync",
-        name="FreshTrack Mandi Price Synchronization",
+        id="Traceroot_market_price_sync",
+        name="Traceroot Mandi Price Synchronization",
         replace_existing=True,
         max_instances=1,
         coalesce=True,
@@ -107,7 +107,7 @@ def start_scheduler():
     _scheduler_started = True
 
     logger.info(
-        "FreshTrack scheduler started. "
+        "Traceroot scheduler started. "
         "Market synchronization interval: %s hours.",
         SYNC_INTERVAL_HOURS
     )
@@ -129,7 +129,7 @@ def stop_scheduler():
 
     _scheduler_started = False
 
-    logger.info("FreshTrack scheduler stopped.")
+    logger.info("Traceroot scheduler stopped.")
 
 
 # --------------------------------------------------
@@ -184,7 +184,7 @@ def get_scheduler_status():
 
 if __name__ == "__main__":
 
-    print("Starting FreshTrack scheduler...")
+    print("Starting Traceroot scheduler...")
 
     start_scheduler()
 

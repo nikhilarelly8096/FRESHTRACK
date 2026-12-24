@@ -2,14 +2,14 @@
 import sqlite3
 from pathlib import Path
 
-DB_PATH = Path("freshtrack.db")
+DB_PATH = Path("Traceroot.db")
 
 print("=" * 55)
-print("       FRESHTRACK ORIGINAL DATABASE CHECK")
+print("       Traceroot ORIGINAL DATABASE CHECK")
 print("=" * 55)
 
 if not DB_PATH.exists():
-    print("ERROR: freshtrack.db not found!")
+    print("ERROR: Traceroot.db not found!")
     raise SystemExit(1)
 
 print("\nDatabase:", DB_PATH.resolve())

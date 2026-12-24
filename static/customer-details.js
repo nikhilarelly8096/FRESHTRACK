@@ -30,7 +30,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // Load saved delivery details
     function loadDeliveryDetails() {
         try {
-            const saved = localStorage.getItem("freshtrack_delivery");
+            const saved = localStorage.getItem("Traceroot_delivery");
 
             if (!saved) return;
 
@@ -129,7 +129,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         try {
             localStorage.setItem(
-                "freshtrack_delivery",
+                "Traceroot_delivery",
                 JSON.stringify(details)
             );
 
@@ -165,7 +165,7 @@ document.addEventListener("DOMContentLoaded", () => {
     loadDeliveryDetails();
 
     // Make functions available to other JavaScript files
-    window.FreshTrackDelivery = {
+    window.TracerootDelivery = {
         getDetails: collectDetails,
         validate: validateDetails,
         save: saveDeliveryDetails,

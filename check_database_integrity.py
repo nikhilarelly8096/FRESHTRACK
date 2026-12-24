@@ -3,14 +3,14 @@ import sqlite3
 from pathlib import Path
 
 # Database backup file
-DB_PATH = Path("freshtrack_backup.db")
+DB_PATH = Path("Traceroot_backup.db")
 
 print("=" * 55)
-print("       FRESHTRACK DATABASE INTEGRITY CHECK")
+print("       Traceroot DATABASE INTEGRITY CHECK")
 print("=" * 55)
 
 if not DB_PATH.exists():
-    print("\nERROR: freshtrack_backup.db not found!")
+    print("\nERROR: Traceroot_backup.db not found!")
     print("Create the backup before running this script.")
     raise SystemExit(1)
 

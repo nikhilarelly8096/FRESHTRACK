@@ -2,9 +2,9 @@
 import sqlite3
 from pathlib import Path
 
-DB_PATH = Path("freshtrack_backup.db")
+DB_PATH = Path("Traceroot_backup.db")
 
-print("FRESHTRACK DATA RECOVERY DIAGNOSTIC")
+print("Traceroot DATA RECOVERY DIAGNOSTIC")
 print("-" * 45)
 
 connection = None

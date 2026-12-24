@@ -2,11 +2,11 @@
 import sqlite3
 from pathlib import Path
 
-SOURCE = Path("freshtrack_emergency_copy.db")
+SOURCE = Path("Traceroot_emergency_copy.db")
 OUTPUT = Path("recovered.sql")
 
 print("=" * 45)
-print("FRESHTRACK DATABASE EXPORT")
+print("Traceroot DATABASE EXPORT")
 print("=" * 45)
 
 if not SOURCE.exists():

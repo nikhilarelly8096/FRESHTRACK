@@ -2,7 +2,7 @@
 
 import sqlite3
 
-DB_PATH = r"C:\Users\Nikhil\FRESHTRACK\freshtrack.db"
+DB_PATH = r"C:\Users\Nikhil\Traceroot\Traceroot.db"
 
 connection = sqlite3.connect(
     f"file:{DB_PATH}?mode=ro",
@@ -11,7 +11,7 @@ connection = sqlite3.connect(
 connection.row_factory = sqlite3.Row
 
 try:
-    print("\n========== FRESHTRACK DATABASE ==========")
+    print("\n========== Traceroot DATABASE ==========")
 
     print("\nDATABASE INTEGRITY:")
     print(connection.execute(

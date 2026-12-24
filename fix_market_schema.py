@@ -2,7 +2,7 @@
 import sqlite3
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parent / "freshtrack.db"
+DB_PATH = Path(__file__).resolve().parent / "Traceroot.db"
 
 def add_column(conn, table, column, definition):
     existing = {

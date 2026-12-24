@@ -28,7 +28,7 @@ test_cases = [
     ("Cabbage", 25, None)
 ]
 
-print("\nFRESHTRACK MARKET PRICE TEST")
+print("\nTraceroot MARKET PRICE TEST")
 print("-" * 65)
 
 for product, market, selling in test_cases:

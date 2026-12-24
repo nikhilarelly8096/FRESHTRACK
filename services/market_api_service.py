@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 
 
 # =========================================================
-# FRESHTRACK MARKET PRICE SERVICE - UPDATED VERSION
+# Traceroot MARKET PRICE SERVICE - UPDATED VERSION
 # Uses Windows curl.exe instead of Python requests
 # Preserves existing SQLite database and records
 # =========================================================
@@ -22,7 +22,7 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-DATABASE_PATH = os.getenv("DATABASE_PATH", "freshtrack.db")
+DATABASE_PATH = os.getenv("DATABASE_PATH", "Traceroot.db")
 DB_PATH = Path(DATABASE_PATH)
 
 if not DB_PATH.is_absolute():
@@ -51,7 +51,7 @@ logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(message)s"
 )
 
-logger = logging.getLogger("FreshTrackMarket")
+logger = logging.getLogger("TracerootMarket")
 
 
 # =========================================================
@@ -362,7 +362,7 @@ def get_product_mapping():
 
 
 def match_product(commodity, mapping):
-    """Match a Data.gov.in commodity name to a FreshTrack product."""
+    """Match a Data.gov.in commodity name to a Traceroot product."""
 
     if not commodity:
         return None
@@ -475,7 +475,7 @@ def fetch_market_prices():
         "--location",
         "--connect-timeout", "15",
         "--max-time", str(CURL_TIMEOUT),
-        "--write-out", "\n__FRESHTRACK_HTTP_STATUS__:%{http_code}",
+        "--write-out", "\n__Traceroot_HTTP_STATUS__:%{http_code}",
         request_url
     ]
 
@@ -502,7 +502,7 @@ def fetch_market_prices():
         )
 
     body, marker, status_text = result.stdout.rpartition(
-        "\n__FRESHTRACK_HTTP_STATUS__:"
+        "\n__Traceroot_HTTP_STATUS__:"
     )
 
     if not marker:
@@ -585,7 +585,7 @@ def prepare_record(record, product_mapping):
     product = match_product(commodity, product_mapping)
 
     if not product:
-        logger.debug("No FreshTrack product match: %s", commodity)
+        logger.debug("No Traceroot product match: %s", commodity)
         return None
 
     modal_price = safe_float(
@@ -685,7 +685,7 @@ def save_market_prices(records):
     product_mapping = get_product_mapping()
 
     if not product_mapping:
-        logger.warning("No FreshTrack products available.")
+        logger.warning("No Traceroot products available.")
         return 0
 
     connection = get_connection()
@@ -901,7 +901,7 @@ def synchronize_market_prices():
     initialize_market_tables()
 
     logger.info(
-        "Starting FreshTrack market synchronization."
+        "Starting Traceroot market synchronization."
     )
 
     records_fetched = 0
@@ -1086,7 +1086,7 @@ def calculate_price_status(market_rate, selling_price):
 def check_configuration():
 
     print(
-        "\n========== FRESHTRACK MARKET CONFIGURATION =========="
+        "\n========== Traceroot MARKET CONFIGURATION =========="
     )
 
     print("Database exists:", DB_PATH.exists())
