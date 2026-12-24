@@ -726,6 +726,7 @@ def initialize_product_features(run_integrity_check=False):
 # ==================================================
 
 
+
 def seed_sample_products():
     """
     Insert demo products with individual online images,
@@ -771,7 +772,7 @@ def seed_sample_products():
         ("Potato", "Vegetables", "kg", 28.00, "Fresh potatoes.", 4.4, 10, 180, 22.00),
         ("Carrot", "Vegetables", "kg", 45.00, "Fresh carrots.", 4.2, 7, 80, 38.00),
         ("Green Chilli", "Vegetables", "kg", 55.00, "Fresh green chillies.", 4.1, 6, 45, 48.00),
-        ("Banana", "Fruits", "kg", 50.00, "Fresh bananas.", 4.6, 15, 100, 42.00),
+        ("Banana", "Fruits", "dozen", 50.00, "Fresh bananas.", 4.6, 15, 100, None),
         ("Apple", "Fruits", "kg", 160.00, "Fresh apples.", 4.5, 18, 60, 135.00),
         ("Mango", "Fruits", "kg", 90.00, "Seasonal mangoes.", 4.7, 8, 70, 76.00),
         ("Spinach", "Leafy Greens", "bunch", 20.00, "Fresh spinach.", 4.0, 5, 50, None),
@@ -796,7 +797,8 @@ def seed_sample_products():
         # Find or create demo warehouse.
         warehouse = connection.execute(
             """
-            SELECT id FROM warehouses
+            SELECT id
+            FROM warehouses
             WHERE name = ?
             LIMIT 1
             """,
@@ -831,7 +833,7 @@ def seed_sample_products():
                 """
                 SELECT id, image
                 FROM products
-                WHERE LOWER(name) = LOWER(?)
+                WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))
                   AND farmer_id IS NULL
                 LIMIT 1
                 """,
@@ -841,22 +843,41 @@ def seed_sample_products():
             if existing:
                 product_id = existing["id"]
 
-                # Update only a missing image or a previous demo image.
-                # Do not overwrite an image that may have been manually set.
-                current_image = existing["image"]
+                # Update the existing demo product unit.
+                # This does not modify farmer products.
+                connection.execute(
+                    """
+                    UPDATE products
+                    SET unit = ?
+                    WHERE id = ?
+                      AND farmer_id IS NULL
+                    """,
+                    (unit, product_id)
+                )
 
-                if not current_image or "images.unsplash.com" in current_image:
+                # Update missing or previous Unsplash demo images.
+                current_image = existing["image"] or ""
+
+                if (
+                    not current_image
+                    or (
+                        "images.unsplash.com" in current_image
+                        and current_image != image_url
+                    )
+                ):
                     connection.execute(
                         """
                         UPDATE products
                         SET image = ?
                         WHERE id = ?
+                          AND farmer_id IS NULL
                         """,
                         (image_url, product_id)
                     )
                     images_updated += 1
 
             else:
+                # Insert new demo product.
                 cursor = connection.execute(
                     """
                     INSERT INTO products
@@ -879,7 +900,8 @@ def seed_sample_products():
             # Add inventory only if this warehouse has no record.
             stock_exists = connection.execute(
                 """
-                SELECT id FROM inventory
+                SELECT id
+                FROM inventory
                 WHERE warehouse_id = ?
                   AND product_id = ?
                 LIMIT 1
@@ -901,7 +923,7 @@ def seed_sample_products():
                 )
                 inventory_inserted += 1
 
-            # Insert illustrative market rate only if none exists.
+            # Insert illustrative market rates only for kg products.
             if unit == "kg" and demo_market_rate is not None:
 
                 rate_exists = connection.execute(
@@ -965,9 +987,6 @@ def seed_sample_products():
     finally:
         connection.close()
 
-# ==================================================
-# DEFAULT ADMIN ACCOUNT
-# ==================================================
 
 
 # ==================================================
