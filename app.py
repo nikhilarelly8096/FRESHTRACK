@@ -11,6 +11,7 @@ import requests
 from pathlib import Path
 from datetime import datetime, timedelta
 from functools import wraps
+from contextlib import contextmanager
 
 
 from flask import (
@@ -112,29 +113,50 @@ OTP_LENGTH = 6
 # ==================================================
 # OPTIONAL SOCKET.IO
 # ==================================================
+# ==================================================
+# FLASK SOCKET.IO CONFIGURATION
+# Threading mode (without Eventlet)
+# ==================================================
 
 try:
     from flask_socketio import SocketIO
-    socketio = SocketIO(app, cors_allowed_origins="*")
+
+    socketio = SocketIO(
+        app,
+        async_mode="threading",
+        cors_allowed_origins="*"
+    )
+
+    logger.info("Flask-SocketIO initialized using threading mode.")
+
 except ImportError:
     socketio = None
     logger.warning("Flask-SocketIO is not installed.")
-
-# ==================================================
 # DATABASE HELPERS
 # ==================================================
-
+@contextmanager
 def get_db():
+    """Create, manage and always close SQLite database connections."""
+
     connection = sqlite3.connect(
         str(DATABASE_PATH),
         timeout=30
     )
+
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA busy_timeout = 30000")
     connection.execute("PRAGMA foreign_keys = ON")
-    return connection
 
+    try:
+        yield connection
+        connection.commit()
 
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
 # ADD THIS FUNCTION BELOW get_db()
 def ensure_market_rate_table(connection):
     """Create the market-rate table if it is missing."""
@@ -663,67 +685,134 @@ def initialize_product_features(run_integrity_check=False):
     Existing records are preserved.
     """
 
+    # Run database integrity check only when requested.
     if run_integrity_check:
         check_database()
 
-    connection = get_db()
-
     try:
-        # Product columns
-        ensure_column(connection, "products", "farmer_id", "INTEGER")
-        ensure_column(connection, "products", "rating", "REAL DEFAULT 0")
-        ensure_column(connection, "products", "rating_count", "INTEGER DEFAULT 0")
+        # Open database connection using the context manager.
+        with get_db() as connection:
 
-        # Farmer address columns
-        ensure_column(connection, "users", "state", "TEXT")
-        ensure_column(connection, "users", "district", "TEXT")
-        ensure_column(connection, "users", "mandal", "TEXT")
-        ensure_column(connection, "users", "village", "TEXT")
-        ensure_column(connection, "users", "pincode", "TEXT")
+            # ==========================================
+            # 1. PRODUCT TABLE COLUMNS
+            # ==========================================
 
-        # Buyer cart table
-        connection.execute("""
-            CREATE TABLE IF NOT EXISTS cart (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                buyer_id INTEGER NOT NULL,
-                product_id INTEGER NOT NULL,
-                quantity REAL NOT NULL DEFAULT 1,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                UNIQUE(buyer_id, product_id)
+            ensure_column(
+                connection,
+                "products",
+                "farmer_id",
+                "INTEGER"
             )
-        """)
 
-        # Database indexes
-        connection.execute("""
-            CREATE INDEX IF NOT EXISTS idx_products_farmer
-            ON products(farmer_id)
-        """)
+            ensure_column(
+                connection,
+                "products",
+                "rating",
+                "REAL DEFAULT 0"
+            )
 
-        connection.execute("""
-            CREATE INDEX IF NOT EXISTS idx_cart_buyer
-            ON cart(buyer_id)
-        """)
+            ensure_column(
+                connection,
+                "products",
+                "rating_count",
+                "INTEGER DEFAULT 0"
+            )
 
-        connection.commit()
+            # ==========================================
+            # 2. FARMER ADDRESS COLUMNS
+            # ==========================================
+
+            ensure_column(
+                connection,
+                "users",
+                "state",
+                "TEXT"
+            )
+
+            ensure_column(
+                connection,
+                "users",
+                "district",
+                "TEXT"
+            )
+
+            ensure_column(
+                connection,
+                "users",
+                "mandal",
+                "TEXT"
+            )
+
+            ensure_column(
+                connection,
+                "users",
+                "village",
+                "TEXT"
+            )
+
+            ensure_column(
+                connection,
+                "users",
+                "pincode",
+                "TEXT"
+            )
+
+            # ==========================================
+            # 3. BUYER CART TABLE
+            # ==========================================
+
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS cart (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                    buyer_id INTEGER NOT NULL,
+
+                    product_id INTEGER NOT NULL,
+
+                    quantity REAL NOT NULL DEFAULT 1,
+
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+
+                    UNIQUE(buyer_id, product_id)
+                )
+            """)
+
+            # ==========================================
+            # 4. DATABASE INDEXES
+            # ==========================================
+
+            connection.execute("""
+                CREATE INDEX IF NOT EXISTS idx_products_farmer
+                ON products(farmer_id)
+            """)
+
+            connection.execute("""
+                CREATE INDEX IF NOT EXISTS idx_cart_buyer
+                ON cart(buyer_id)
+            """)
+
+        # ==========================================
+        # 5. SUCCESS MESSAGE
+        # ==========================================
 
         logger.info(
             "Product and cart database updates completed."
         )
 
     except Exception:
-        connection.rollback()
+
+        # get_db() automatically rolls back and closes
+        # the connection if an exception occurs.
         logger.exception(
             "Product feature initialization failed."
         )
+
         raise
-
-    finally:
-        connection.close()
-
 
 # ==================================================
 # SAMPLE PRODUCT CATALOGUE (DEMO DATA)
 # ==================================================
+
 
 
 
@@ -735,14 +824,18 @@ def seed_sample_products():
     These are demo prices, not live market prices.
     Existing farmer products are never modified.
 
-    Set Traceroot_SEED_DEMO_PRODUCTS=false to disable.
+    Set TRACEROOT_SEED_DEMO_PRODUCTS=false to disable.
     """
+
+    # Support the corrected environment variable and the old spelling.
+    seed_setting = os.getenv(
+        "TRACEROOT_SEED_DEMO_PRODUCTS",
+        os.getenv("Traceroot_SEED_DEMO_PRODUCTS", "true")
+    )
 
     disabled_values = ("0", "false", "no", "off")
 
-    if os.getenv(
-        "Traceroot_SEED_DEMO_PRODUCTS", "true"
-    ).strip().lower() in disabled_values:
+    if seed_setting.strip().lower() in disabled_values:
         logger.info("Demo product seeding disabled.")
         return
 
@@ -791,184 +884,216 @@ def seed_sample_products():
     rates_inserted = 0
     inventory_inserted = 0
 
-    connection = get_db()
-
     try:
-        # Find or create demo warehouse.
-        warehouse = connection.execute(
-            """
-            SELECT id
-            FROM warehouses
-            WHERE name = ?
-            LIMIT 1
-            """,
-            ("Traceroot Demo Warehouse",)
-        ).fetchone()
+        # get_db() automatically commits, rolls back and closes.
+        with get_db() as connection:
 
-        if warehouse:
-            warehouse_id = warehouse["id"]
-        else:
-            cursor = connection.execute(
+            # Find or create demo warehouse.
+            warehouse = connection.execute(
                 """
-                INSERT INTO warehouses (name, location, created_at)
-                VALUES (?, ?, ?)
-                """,
-                (
-                    "Traceroot Demo Warehouse",
-                    "Hyderabad, Telangana, India",
-                    now
-                )
-            )
-            warehouse_id = cursor.lastrowid
-
-        for (
-            name, category, unit, retail_price, description,
-            rating, rating_count, stock, demo_market_rate
-        ) in sample_products:
-
-            image_url = product_images.get(name)
-
-            # Find existing demo product only.
-            existing = connection.execute(
-                """
-                SELECT id, image
-                FROM products
-                WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))
-                  AND farmer_id IS NULL
+                SELECT id
+                FROM warehouses
+                WHERE name = ?
                 LIMIT 1
                 """,
-                (name,)
+                ("Traceroot Demo Warehouse",)
             ).fetchone()
 
-            if existing:
-                product_id = existing["id"]
+            if warehouse:
+                warehouse_id = warehouse["id"]
 
-                # Update the existing demo product unit.
-                # This does not modify farmer products.
-                connection.execute(
+            else:
+                cursor = connection.execute(
                     """
-                    UPDATE products
-                    SET unit = ?
-                    WHERE id = ?
-                      AND farmer_id IS NULL
+                    INSERT INTO warehouses (name, location, created_at)
+                    VALUES (?, ?, ?)
                     """,
-                    (unit, product_id)
+                    (
+                        "Traceroot Demo Warehouse",
+                        "Hyderabad, Telangana, India",
+                        now
+                    )
                 )
 
-                # Update missing or previous Unsplash demo images.
-                current_image = existing["image"] or ""
+                warehouse_id = cursor.lastrowid
 
-                if (
-                    not current_image
-                    or (
-                        "images.unsplash.com" in current_image
-                        and current_image != image_url
-                    )
-                ):
+            # Process all demo products.
+            for (
+                name, category, unit, retail_price, description,
+                rating, rating_count, stock, demo_market_rate
+            ) in sample_products:
+
+                image_url = product_images.get(name)
+
+                # Find existing demo product only.
+                # Farmer products are not modified.
+                existing = connection.execute(
+                    """
+                    SELECT id, image
+                    FROM products
+                    WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))
+                      AND farmer_id IS NULL
+                    LIMIT 1
+                    """,
+                    (name,)
+                ).fetchone()
+
+                if existing:
+
+                    product_id = existing["id"]
+
+                    # Update the existing demo product unit.
                     connection.execute(
                         """
                         UPDATE products
-                        SET image = ?
+                        SET unit = ?
                         WHERE id = ?
                           AND farmer_id IS NULL
                         """,
-                        (image_url, product_id)
+                        (unit, product_id)
                     )
-                    images_updated += 1
 
-            else:
-                # Insert new demo product.
-                cursor = connection.execute(
-                    """
-                    INSERT INTO products
-                    (
-                        name, category, unit, price, image,
-                        description, rating, rating_count, created_at
-                    )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        name, category, unit, retail_price,
-                        image_url, description, rating,
-                        rating_count, now
-                    )
-                )
+                    # Update missing or previous Unsplash demo images.
+                    current_image = existing["image"] or ""
 
-                product_id = cursor.lastrowid
-                inserted += 1
-
-            # Add inventory only if this warehouse has no record.
-            stock_exists = connection.execute(
-                """
-                SELECT id
-                FROM inventory
-                WHERE warehouse_id = ?
-                  AND product_id = ?
-                LIMIT 1
-                """,
-                (warehouse_id, product_id)
-            ).fetchone()
-
-            if not stock_exists:
-                connection.execute(
-                    """
-                    INSERT INTO inventory
-                    (
-                        warehouse_id, product_id,
-                        quantity, reserved_quantity, updated_at
-                    )
-                    VALUES (?, ?, ?, 0, ?)
-                    """,
-                    (warehouse_id, product_id, stock, now)
-                )
-                inventory_inserted += 1
-
-            # Insert illustrative market rates only for kg products.
-            if unit == "kg" and demo_market_rate is not None:
-
-                rate_exists = connection.execute(
-                    """
-                    SELECT id
-                    FROM market_rate_details
-                    WHERE product_id = ?
-                    LIMIT 1
-                    """,
-                    (product_id,)
-                ).fetchone()
-
-                if not rate_exists:
-                    rate_per_kg = float(demo_market_rate)
-
-                    connection.execute(
-                        """
-                        INSERT INTO market_rate_details
-                        (
-                            product_id, commodity, state, district,
-                            market, min_price, max_price, modal_price,
-                            price_per_kg, arrival_date, source, fetched_at
+                    if (
+                        not current_image
+                        or (
+                            "images.unsplash.com" in current_image
+                            and current_image != image_url
                         )
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ):
+                        connection.execute(
+                            """
+                            UPDATE products
+                            SET image = ?
+                            WHERE id = ?
+                              AND farmer_id IS NULL
+                            """,
+                            (image_url, product_id)
+                        )
+
+                        images_updated += 1
+
+                else:
+
+                    # Insert new demo product.
+                    cursor = connection.execute(
+                        """
+                        INSERT INTO products
+                        (
+                            name, category, unit, price, image,
+                            description, rating, rating_count, created_at
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                         (
-                            product_id,
                             name,
-                            "Telangana",
-                            "Hyderabad",
-                            "Traceroot Demo Market",
-                            round(rate_per_kg * 95, 2),
-                            round(rate_per_kg * 105, 2),
-                            round(rate_per_kg * 100, 2),
-                            rate_per_kg,
-                            today,
-                            "Traceroot Demo Seed (illustrative)",
+                            category,
+                            unit,
+                            retail_price,
+                            image_url,
+                            description,
+                            rating,
+                            rating_count,
                             now
                         )
                     )
 
-                    rates_inserted += 1
+                    product_id = cursor.lastrowid
+                    inserted += 1
 
-        connection.commit()
+                # Add inventory only if this warehouse has no record.
+                stock_exists = connection.execute(
+                    """
+                    SELECT id
+                    FROM inventory
+                    WHERE warehouse_id = ?
+                      AND product_id = ?
+                    LIMIT 1
+                    """,
+                    (warehouse_id, product_id)
+                ).fetchone()
 
+                if not stock_exists:
+
+                    connection.execute(
+                        """
+                        INSERT INTO inventory
+                        (
+                            warehouse_id,
+                            product_id,
+                            quantity,
+                            reserved_quantity,
+                            updated_at
+                        )
+                        VALUES (?, ?, ?, 0, ?)
+                        """,
+                        (
+                            warehouse_id,
+                            product_id,
+                            stock,
+                            now
+                        )
+                    )
+
+                    inventory_inserted += 1
+
+                # Insert illustrative market rates only for kg products.
+                if unit == "kg" and demo_market_rate is not None:
+
+                    rate_exists = connection.execute(
+                        """
+                        SELECT id
+                        FROM market_rate_details
+                        WHERE product_id = ?
+                        LIMIT 1
+                        """,
+                        (product_id,)
+                    ).fetchone()
+
+                    if not rate_exists:
+
+                        rate_per_kg = float(demo_market_rate)
+
+                        connection.execute(
+                            """
+                            INSERT INTO market_rate_details
+                            (
+                                product_id,
+                                commodity,
+                                state,
+                                district,
+                                market,
+                                min_price,
+                                max_price,
+                                modal_price,
+                                price_per_kg,
+                                arrival_date,
+                                source,
+                                fetched_at
+                            )
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """,
+                            (
+                                product_id,
+                                name,
+                                "Telangana",
+                                "Hyderabad",
+                                "Traceroot Demo Market",
+                                round(rate_per_kg * 95, 2),
+                                round(rate_per_kg * 105, 2),
+                                round(rate_per_kg * 100, 2),
+                                rate_per_kg,
+                                today,
+                                "Traceroot Demo Seed (illustrative)",
+                                now
+                            )
+                        )
+
+                        rates_inserted += 1
+
+        # The database transaction has completed successfully here.
         logger.info(
             "Demo seeding completed: %s products inserted, "
             "%s images updated, %s inventory records inserted, "
@@ -980,13 +1105,8 @@ def seed_sample_products():
         )
 
     except Exception:
-        connection.rollback()
         logger.exception("Demo product seeding failed.")
         raise
-
-    finally:
-        connection.close()
-
 
 
 # ==================================================
@@ -1239,6 +1359,11 @@ def send_email(to_email, subject, body):
 # AUTH & DASHBOARD ROUTES
 # ==================================================
 
+
+# ==================================================
+# HOME PAGE
+# ==================================================
+
 @app.route("/", methods=["GET"])
 def index():
     latest_rates = query_all(
@@ -1252,16 +1377,39 @@ def index():
         )
         """
     )
-    rate_map = {item["product_id"]: item for item in latest_rates}
-    return render_template("index.html", market_rates=rate_map)
 
+    rate_map = {
+        item["product_id"]: item
+        for item in latest_rates
+    }
+
+    return render_template(
+        "index.html",
+        market_rates=rate_map
+    )
+
+
+# ==================================================
+# CROPS MARKET RATES PAGE
+# ==================================================
+
+@app.route("/crops", methods=["GET"])
+def crops_page():
+    return render_template("crops.html")
+
+
+# ==================================================
+# CUSTOMER REGISTRATION
+# ==================================================
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
+
     if request.method == "GET":
         return render_template("register.html")
 
     data = read_request_data()
+
     name = str(data.get("name", "")).strip()
     email = str(data.get("email", "")).strip().lower()
     phone = str(data.get("phone", "")).strip()
@@ -1276,20 +1424,27 @@ def register():
 
     if len(password) < 8:
         if request.is_json:
-            return error_response("Password must contain at least 8 characters.")
+            return error_response(
+                "Password must contain at least 8 characters."
+            )
         flash("Password must contain at least 8 characters.", "error")
         return redirect(url_for("register"))
 
-    # The email must be verified in this browser session before account creation.
+    # Check email verification
     if session.get("email_verified") != email:
         if request.is_json:
-            return error_response("Please verify your email address first.", 400)
+            return error_response(
+                "Please verify your email address first.", 400
+            )
         flash("Please verify your email address first.", "error")
         return redirect(url_for("register"))
 
+    # Check existing account
     if query_one("SELECT id FROM users WHERE email = ?", (email,)):
         if request.is_json:
-            return error_response("An account with this email already exists.", 409)
+            return error_response(
+                "An account with this email already exists.", 409
+            )
         flash("An account with this email already exists.", "error")
         return redirect(url_for("register"))
 
@@ -1310,32 +1465,46 @@ def register():
                 datetime.now().isoformat()
             )
         )
+
         send_email(
             email,
             "Welcome to Traceroot",
             f"Hello {name},\n\nYour Traceroot account has been created."
         )
+
         session.pop("email_verified", None)
         session.pop("pending_email_otp", None)
         session.pop("otp_last_sent_at", None)
         session.pop("otp_last_sent_email", None)
+
         if request.is_json:
-            return success_response("Registration successful.", status=201)
+            return success_response(
+                "Registration successful.",
+                status=201
+            )
+
         flash("Registration successful. Please log in.", "success")
         return redirect(url_for("login"))
+
     except sqlite3.IntegrityError:
         if request.is_json:
-            return error_response("This email is already registered.", 409)
+            return error_response(
+                "This email is already registered.", 409
+            )
+
         flash("This email is already registered.", "error")
         return redirect(url_for("register"))
+
     except Exception:
         logger.exception("Customer registration failed.")
+
         if request.is_json:
-            return error_response("Registration failed. Please try again.", 500)
+            return error_response(
+                "Registration failed. Please try again.", 500
+            )
+
         flash("Registration failed. Please try again.", "error")
         return redirect(url_for("register"))
-
-
 
 @app.route("/farmer/register", methods=["GET", "POST"])
 def farmer_register():
@@ -2540,45 +2709,126 @@ def get_market_service():
         return None
 
 
+
+
 @app.route("/api/market-rates", methods=["GET"])
 def get_public_market_rates():
-    """Return market rates for public product/market-rate displays."""
-    try:
-        limit = request.args.get("limit", default=100, type=int)
-        limit = max(1, min(limit or 100, 200))
+    """Return filtered market rates for TraceRoot crops page."""
 
-        commodity = request.args.get("commodity", "").strip()
-        state = request.args.get("state", "").strip()
-        district = request.args.get("district", "").strip()
+    try:
+        limit = request.args.get("limit", default=1000, type=int)
+        limit = max(1, min(limit or 1000, 1000))
+
+        crop = (
+            request.args.get("crop", "")
+            or request.args.get("commodity", "")
+        ).strip().lower()
+
+        state = request.args.get("state", "").strip().lower()
+        district = request.args.get("district", "").strip().lower()
+
+        crop_aliases = {
+            "chili": ["chili", "chilli", "mirchi"],
+            "chilli": ["chili", "chilli", "mirchi"],
+            "mirchi": ["chili", "chilli", "mirchi"],
+            "green chili": ["green chili", "green chilli"],
+            "green chilli": ["green chili", "green chilli"],
+            "cotton": ["cotton", "kapas"],
+            "kapas": ["cotton", "kapas"],
+            "rice": ["rice", "paddy", "dhan"],
+            "paddy": ["rice", "paddy", "dhan"],
+            "dhan": ["rice", "paddy", "dhan"]
+        }
 
         conditions = []
         params = []
-        if commodity:
-            conditions.append("commodity LIKE ?")
-            params.append(f"%{commodity}%")
-        if state:
-            conditions.append("state LIKE ?")
+
+        # Crop filter
+        if crop and crop != "all":
+
+            aliases = crop_aliases.get(crop, [crop])
+
+            crop_conditions = []
+
+            for alias in aliases:
+                crop_conditions.append(
+                    "LOWER(COALESCE(commodity, '')) LIKE ?"
+                )
+                params.append(f"%{alias}%")
+
+            conditions.append(
+                "(" + " OR ".join(crop_conditions) + ")"
+            )
+
+        # State filter
+        if state and state != "all":
+            conditions.append(
+                "LOWER(COALESCE(state, '')) LIKE ?"
+            )
             params.append(f"%{state}%")
-        if district:
-            conditions.append("district LIKE ?")
+
+        # District filter
+        if district and district != "all":
+            conditions.append(
+                "LOWER(COALESCE(district, '')) LIKE ?"
+            )
             params.append(f"%{district}%")
 
-        where_clause = " WHERE " + " AND ".join(conditions) if conditions else ""
+        where_clause = (
+            "WHERE " + " AND ".join(conditions)
+            if conditions else ""
+        )
+
         sql = f"""
-            SELECT id, product_id, commodity, state, district, market,
-                   min_price, max_price, modal_price, price_per_kg,
-                   arrival_date, source, fetched_at
+            SELECT
+                id,
+                product_id,
+                commodity,
+                state,
+                district,
+                market,
+                min_price,
+                max_price,
+                modal_price,
+                price_per_kg,
+                arrival_date,
+                source,
+                fetched_at
             FROM market_rate_details
             {where_clause}
-            ORDER BY id DESC
+            ORDER BY arrival_date DESC, id DESC
             LIMIT ?
         """
+
         params.append(limit)
+
         prices = query_all(sql, tuple(params))
-        return jsonify({"success": True, "count": len(prices), "prices": prices})
+
+        return jsonify({
+            "success": True,
+            "count": len(prices),
+            "prices": prices
+        }), 200
+
     except Exception:
         logger.exception("Public market rate retrieval failed.")
-        return error_response("Unable to retrieve market rates.", 500)
+
+        return error_response(
+            "Unable to retrieve market rates.",
+            500
+        )
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 @app.route("/api/admin/market-price-status", methods=["GET"])

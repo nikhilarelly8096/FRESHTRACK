@@ -1,11 +1,12 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <meta
@@ -17,11 +18,13 @@
 
     <title>TRACE ROOT | Fresh Produce Marketplace</title>
 
+    <!-- Main CSS -->
     <link
         rel="stylesheet"
         href="{{ url_for('static', filename='style.css') }}"
     >
 
+    <!-- Favicon -->
     <link
         rel="icon"
         href="https://cdn-icons-png.flaticon.com/512/2153/2153788.png"
@@ -30,18 +33,20 @@
 
 <body>
 
-    <!-- =========================================
+    <!-- =====================================
          HEADER
-    ========================================== -->
+    ====================================== -->
 
     <header class="site-header">
 
         <div class="container header-container">
 
+            <!-- LOGO -->
             <a href="{{ url_for('index') }}" class="logo">
                 TRACE<span>ROOT</span>
             </a>
 
+            <!-- MOBILE MENU -->
             <button
                 type="button"
                 class="menu-toggle"
@@ -53,17 +58,33 @@
                 ☰
             </button>
 
+            <!-- NAVIGATION -->
             <nav class="main-nav" id="mainNav">
 
-                <a href="#home" class="active">Home</a>
+                <a href="#home" class="active">
+                    Home
+                </a>
 
-                <a href="#categories">Categories</a>
+                <a href="#categories">
+                    Categories
+                </a>
 
-                <a href="#products">Products</a>
+                <a href="#products">
+                    Products
+                </a>
 
-                <a href="#market-rates">Market Rates</a>
+                <a href="#market-rates">
+                    Market Rates
+                </a>
 
-                <a href="#about">About</a>
+                <!-- CROP MARKET RATES -->
+                <a href="{{ url_for('crops_page') }}">
+                    🌾 Crops
+                </a>
+
+                <a href="#about">
+                    About
+                </a>
 
                 {% if session.get('user_id') %}
 
@@ -102,7 +123,10 @@
                         Login
                     </a>
 
-                    <a href="{{ url_for('register') }}" class="btn btn-primary btn-small">
+                    <a
+                        href="{{ url_for('register') }}"
+                        class="btn btn-primary btn-small"
+                    >
                         Register
                     </a>
 
@@ -114,6 +138,10 @@
 
     </header>
 
+
+    <!-- =====================================
+         MAIN CONTENT
+    ====================================== -->
 
     <main>
 
@@ -145,7 +173,10 @@
 
                     <div class="hero-actions">
 
-                        <a href="#products" class="btn btn-primary">
+                        <a
+                            href="#products"
+                            class="btn btn-primary"
+                        >
                             Explore Products
                         </a>
 
@@ -160,7 +191,10 @@
 
                         {% else %}
 
-                            <a href="#market-rates" class="btn btn-secondary">
+                            <a
+                                href="#market-rates"
+                                class="btn btn-secondary"
+                            >
                                 View Market Rates
                             </a>
 
@@ -196,6 +230,8 @@
 
                 <div class="category-grid">
 
+                    <!-- VEGETABLES -->
+
                     <article class="category-card">
 
                         <img
@@ -221,6 +257,8 @@
                     </article>
 
 
+                    <!-- FRUITS -->
+
                     <article class="category-card">
 
                         <img
@@ -245,6 +283,8 @@
 
                     </article>
 
+
+                    <!-- LEAFY GREENS -->
 
                     <article class="category-card">
 
@@ -281,7 +321,10 @@
              PRODUCTS
         ====================================== -->
 
-        <section class="section products-section" id="products">
+        <section
+            class="section products-section"
+            id="products"
+        >
 
             <div class="container">
 
@@ -296,6 +339,8 @@
 
                 </div>
 
+
+                <!-- SEARCH AND FILTER -->
 
                 <div class="product-toolbar">
 
@@ -355,12 +400,16 @@
                 </div>
 
 
+                <!-- PRODUCT MESSAGE -->
+
                 <div
                     id="productMessage"
                     class="product-message"
                     aria-live="polite"
                 ></div>
 
+
+                <!-- PRODUCT GRID -->
 
                 <div
                     class="product-grid"
@@ -383,7 +432,10 @@
              MARKET RATES
         ====================================== -->
 
-        <section class="section market-section" id="market-rates">
+        <section
+            class="section market-section"
+            id="market-rates"
+        >
 
             <div class="container">
 
@@ -406,23 +458,14 @@
                         <thead>
 
                             <tr>
-
                                 <th>Commodity</th>
-
                                 <th>Market</th>
-
                                 <th>District</th>
-
                                 <th>State</th>
-
                                 <th>Minimum Price</th>
-
                                 <th>Maximum Price</th>
-
                                 <th>Modal Price</th>
-
                                 <th>Arrival Date</th>
-
                             </tr>
 
                         </thead>
@@ -444,13 +487,29 @@
                                             {{ rate.market or 'N/A' }}
                                         </td>
 
-                                        <td>N/A</td>
+                                        <td>
+                                            {{ rate.district or 'N/A' }}
+                                        </td>
 
-                                        <td>N/A</td>
+                                        <td>
+                                            {{ rate.state or 'N/A' }}
+                                        </td>
 
-                                        <td>N/A</td>
+                                        <td>
+                                            {% if rate.min_price is not none %}
+                                                ₹{{ rate.min_price }}
+                                            {% else %}
+                                                N/A
+                                            {% endif %}
+                                        </td>
 
-                                        <td>N/A</td>
+                                        <td>
+                                            {% if rate.max_price is not none %}
+                                                ₹{{ rate.max_price }}
+                                            {% else %}
+                                                N/A
+                                            {% endif %}
+                                        </td>
 
                                         <td>
                                             {% if rate.modal_price is not none %}
@@ -472,7 +531,7 @@
 
                                 <tr>
                                     <td colspan="8">
-                                        Loading market prices...
+                                        No market-rate records available.
                                     </td>
                                 </tr>
 
@@ -485,11 +544,65 @@
                 </div>
 
 
-                <p class="section-subtitle" style="margin-top: 15px;">
+                <p
+                    class="section-subtitle"
+                    style="margin-top: 15px;"
+                >
                     Market prices are displayed from available
                     Traceroot records. Check the source and date
                     before making buying or selling decisions.
                 </p>
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================
+             CROP MARKET RATES
+        ====================================== -->
+
+        <section
+            class="section crop-section"
+            id="crop-market-rates"
+        >
+
+            <div class="container">
+
+                <div class="crop-content">
+
+                    <div class="crop-icon">
+                        🌾
+                    </div>
+
+                    <h2>Crop Market Rates</h2>
+
+                    <p>
+                        Check agricultural  market  prices   across   
+                        Telangana   districts.   Explore  Chili,
+                        Cotton and Rice /    Paddy market rates.
+                    </p>
+
+
+                    <div class="crop-list">
+
+                        <span>🌶️ Chili</span>
+
+                        <span>🌱 Cotton</span>
+
+                        <span>🌾 Rice / Paddy</span>
+
+                    </div>
+
+
+                    <a
+                        href="{{ url_for('crops_page') }}"
+                        class="btn btn-primary crop-button"
+                    >
+                        View Crop Market Rates →
+                    </a>
+
+                </div>
 
             </div>
 
@@ -518,9 +631,13 @@
 
                 <div class="features-grid">
 
+                    <!-- FARMER MARKETPLACE -->
+
                     <article class="feature-card">
 
-                        <div class="feature-icon">🌱</div>
+                        <div class="feature-icon">
+                            🌱
+                        </div>
 
                         <h3>Farmer Marketplace</h3>
 
@@ -532,9 +649,13 @@
                     </article>
 
 
+                    <!-- MARKET TRACKING -->
+
                     <article class="feature-card">
 
-                        <div class="feature-icon">📊</div>
+                        <div class="feature-icon">
+                            📊
+                        </div>
 
                         <h3>Market Price Tracking</h3>
 
@@ -546,9 +667,13 @@
                     </article>
 
 
+                    <!-- SHOPPING CART -->
+
                     <article class="feature-card">
 
-                        <div class="feature-icon">🛒</div>
+                        <div class="feature-icon">
+                            🛒
+                        </div>
 
                         <h3>Online Shopping Cart</h3>
 
@@ -560,9 +685,13 @@
                     </article>
 
 
+                    <!-- ORDER MANAGEMENT -->
+
                     <article class="feature-card">
 
-                        <div class="feature-icon">📦</div>
+                        <div class="feature-icon">
+                            📦
+                        </div>
 
                         <h3>Order Management</h3>
 
@@ -574,9 +703,13 @@
                     </article>
 
 
+                    <!-- INVENTORY -->
+
                     <article class="feature-card">
 
-                        <div class="feature-icon">🏬</div>
+                        <div class="feature-icon">
+                            🏬
+                        </div>
 
                         <h3>Inventory Management</h3>
 
@@ -588,9 +721,13 @@
                     </article>
 
 
+                    <!-- ANALYTICS -->
+
                     <article class="feature-card">
 
-                        <div class="feature-icon">📈</div>
+                        <div class="feature-icon">
+                            📈
+                        </div>
 
                         <h3>Demand Analytics</h3>
 
@@ -643,7 +780,10 @@
                             more transparent.
                         </p>
 
-                        <a href="#products" class="btn btn-primary">
+                        <a
+                            href="#products"
+                            class="btn btn-primary"
+                        >
                             Explore Marketplace
                         </a>
 
@@ -680,7 +820,10 @@
                         agricultural market information.
                     </p>
 
-                    <a href="#products" class="btn btn-secondary">
+                    <a
+                        href="#products"
+                        class="btn btn-secondary"
+                    >
                         Shop Products
                     </a>
 
@@ -709,15 +852,18 @@
     </main>
 
 
-    <!-- =========================================
+    <!-- =====================================
          FOOTER
-    ========================================== -->
+    ====================================== -->
 
     <footer class="site-footer">
 
         <div class="container">
 
             <div class="footer-grid">
+
+
+                <!-- BRAND -->
 
                 <div>
 
@@ -734,22 +880,40 @@
                 </div>
 
 
+                <!-- QUICK LINKS -->
+
                 <div>
 
                     <h3>Quick Links</h3>
 
-                    <a href="#home">Home</a>
+                    <a href="#home">
+                        Home
+                    </a>
 
-                    <a href="#categories">Categories</a>
+                    <a href="#categories">
+                        Categories
+                    </a>
 
-                    <a href="#products">Products</a>
+                    <a href="#products">
+                        Products
+                    </a>
 
-                    <a href="#market-rates">Market Rates</a>
+                    <a href="#market-rates">
+                        Market Rates
+                    </a>
 
-                    <a href="#about">About Us</a>
+                    <a href="{{ url_for('crops_page') }}">
+                        Crop Market Rates
+                    </a>
+
+                    <a href="#about">
+                        About Us
+                    </a>
 
                 </div>
 
+
+                <!-- ACCOUNT -->
 
                 <div>
 
@@ -782,6 +946,8 @@
             </div>
 
 
+            <!-- COPYRIGHT -->
+
             <div class="footer-bottom">
 
                 <p>
@@ -796,9 +962,9 @@
     </footer>
 
 
-    <!-- =========================================
+    <!-- =====================================
          JAVASCRIPT
-    ========================================== -->
+    ====================================== -->
 
     <script
         src="{{ url_for('static', filename='script.js') }}"
@@ -806,4 +972,5 @@
     ></script>
 
 </body>
+
 </html>

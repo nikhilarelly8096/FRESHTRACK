@@ -1,0 +1,1338 @@
+
+<
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Telangana Crops &amp; Market Rates | TraceRoot</title>
+
+    <meta name="description"
+          content="Explore Telangana agricultural crops, all 33 districts and available crop market prices with TraceRoot.">
+
+    <meta name="theme-color" content="#176b3a">
+
+    <style>
+        :root {
+            --primary: #176b3a;
+            --primary-dark: #104d2b;
+            --primary-light: #eaf6ed;
+            --background: #f5f8f5;
+            --white: #ffffff;
+            --text: #1f2937;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --success: #15803d;
+            --danger: #dc2626;
+            --shadow: 0 5px 20px rgba(0, 0, 0, 0.07);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background: var(--background);
+            color: var(--text);
+            line-height: 1.6;
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        button,
+        select {
+            font: inherit;
+        }
+
+        /* HEADER */
+
+        .site-header {
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            background: var(--white);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .header-container {
+            width: min(1200px, 92%);
+            min-height: 72px;
+            margin: auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
+
+        .brand {
+            color: var(--primary);
+            font-size: 27px;
+            font-weight: 800;
+            letter-spacing: 0.3px;
+        }
+
+        .main-nav {
+            display: flex;
+            align-items: center;
+            gap: 25px;
+        }
+
+        .main-nav a {
+            color: #334155;
+            font-size: 14px;
+            font-weight: 600;
+            transition: color 0.2s ease;
+        }
+
+        .main-nav a:hover,
+        .main-nav a.active {
+            color: var(--primary);
+        }
+
+        /* HERO */
+
+        .hero {
+            padding: 65px 20px;
+            text-align: center;
+            color: var(--white);
+            background:
+                linear-gradient(
+                    120deg,
+                    rgba(16, 77, 43, 0.96),
+                    rgba(23, 107, 58, 0.88),
+                    rgba(35, 131, 75, 0.85)
+                ),
+                url("https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1800&q=85");
+            background-position: center;
+            background-size: cover;
+        }
+
+        .hero h1 {
+            margin-bottom: 12px;
+            font-size: clamp(30px, 5vw, 46px);
+            font-weight: 800;
+        }
+
+        .hero p {
+            max-width: 760px;
+            margin: auto;
+            color: #e4f5e9;
+            font-size: 16px;
+        }
+
+        .hero-button {
+            display: inline-block;
+            margin-top: 23px;
+            padding: 12px 22px;
+            border-radius: 8px;
+            background: white;
+            color: var(--primary-dark);
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .hero-button:hover {
+            background: var(--primary-light);
+        }
+
+        /* MAIN CONTAINER */
+
+        .container {
+            width: min(1200px, 92%);
+            margin: 42px auto;
+        }
+
+        .section-heading {
+            margin-bottom: 24px;
+        }
+
+        .section-heading h2 {
+            margin-bottom: 6px;
+            color: var(--primary-dark);
+            font-size: 28px;
+        }
+
+        .section-heading p {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        /* CROP GRID */
+
+        .crop-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 23px;
+        }
+
+        .crop-card {
+            overflow: hidden;
+            background: var(--white);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            box-shadow: var(--shadow);
+            transition:
+                transform 0.25s ease,
+                box-shadow 0.25s ease;
+        }
+
+        .crop-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.11);
+        }
+
+        .crop-image-wrap {
+            position: relative;
+            width: 100%;
+            height: 220px;
+            overflow: hidden;
+            background: #e5eee6;
+        }
+
+        .crop-image {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center;
+            transition: transform 0.3s ease;
+        }
+
+        .crop-card:hover .crop-image {
+            transform: scale(1.05);
+        }
+
+        .crop-image.zoom-dry-chilli {
+            object-position: center;
+        }
+
+        .crop-card:hover .crop-image.zoom-dry-chilli {
+            transform: scale(1.08);
+        }
+
+        .crop-image-fallback {
+            display: none;
+            width: 100%;
+            height: 100%;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 6px;
+            background: linear-gradient(135deg, #eaf6ed, #cde8d4);
+            color: var(--primary-dark);
+            font-size: 46px;
+            font-weight: 700;
+        }
+
+        .crop-image-fallback span {
+            font-size: 15px;
+        }
+
+        .crop-content {
+            padding: 19px;
+        }
+
+        .crop-content h3 {
+            margin-bottom: 8px;
+            color: var(--primary-dark);
+            font-size: 21px;
+        }
+
+        .crop-content p {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .crop-tag {
+            display: inline-block;
+            margin-top: 12px;
+            padding: 5px 10px;
+            border-radius: 20px;
+            background: var(--primary-light);
+            color: var(--primary);
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .image-credit {
+            display: block;
+            margin-top: 10px;
+            color: #64748b;
+            font-size: 11px;
+        }
+
+        .image-credit a {
+            color: var(--primary);
+            text-decoration: underline;
+        }
+
+        /* DISTRICTS */
+
+        .district-section {
+            padding: 35px 0;
+            background: #edf5ef;
+        }
+
+        .district-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .district-item {
+            padding: 13px 15px;
+            border: 1px solid #dce9df;
+            background: white;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #345443;
+        }
+
+        .district-item::before {
+            content: "📍";
+            margin-right: 8px;
+        }
+
+        /* MARKET RATES */
+
+        .market-section {
+            padding: 26px;
+            background: var(--white);
+            border: 1px solid var(--border);
+            border-radius: 15px;
+            box-shadow: var(--shadow);
+        }
+
+        .filter-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 16px;
+            align-items: end;
+            margin: 25px 0 20px;
+        }
+
+        .filter-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #334155;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .filter-group select {
+            width: 100%;
+            min-height: 46px;
+            padding: 10px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: var(--white);
+            color: var(--text);
+            font-size: 14px;
+        }
+
+        .filter-group select:focus {
+            outline: 2px solid #86c99c;
+            border-color: var(--primary);
+        }
+
+        .refresh-button {
+            min-height: 46px;
+            padding: 10px 22px;
+            border: none;
+            border-radius: 8px;
+            background: var(--primary);
+            color: var(--white);
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .refresh-button:hover {
+            background: var(--primary-dark);
+        }
+
+        .refresh-button:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        /* STATUS */
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-height: 35px;
+            margin-bottom: 15px;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            background: #94a3b8;
+        }
+
+        /* MESSAGES */
+
+        .market-message {
+            padding: 28px 16px;
+            border: 1px dashed var(--border);
+            border-radius: 10px;
+            text-align: center;
+            color: var(--muted);
+            font-size: 14px;
+            background: #fafcfa;
+        }
+
+        #marketError {
+            color: var(--danger);
+            border-color: #fecaca;
+            background: #fef2f2;
+        }
+
+        /* TABLE */
+
+        .table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+
+        .market-table {
+            width: 100%;
+            min-width: 900px;
+            border-collapse: collapse;
+            background: var(--white);
+        }
+
+        .market-table th,
+        .market-table td {
+            padding: 13px 12px;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .market-table th {
+            background: var(--primary-light);
+            color: var(--primary-dark);
+            font-weight: 700;
+        }
+
+        .market-table tbody tr:hover {
+            background: #f7fbf7;
+        }
+
+        .market-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .price-value {
+            color: var(--primary);
+            font-weight: 700;
+        }
+
+        /* FOOTER */
+
+        .footer {
+            margin-top: 55px;
+            padding: 25px 15px;
+            background: #123c26;
+            color: #e2f2e7;
+            text-align: center;
+            font-size: 13px;
+        }
+
+        /* RESPONSIVE */
+
+        @media (max-width: 900px) {
+            .crop-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .district-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 600px) {
+            .header-container {
+                padding: 14px 0;
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .main-nav {
+                flex-wrap: wrap;
+                gap: 15px;
+            }
+
+            .hero {
+                padding: 42px 18px;
+            }
+
+            .crop-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .crop-image-wrap {
+                height: 230px;
+            }
+
+            .district-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .filter-row {
+                grid-template-columns: 1fr;
+            }
+
+            .refresh-button {
+                width: 100%;
+            }
+
+            .market-section {
+                padding: 17px;
+            }
+
+            .section-heading h2 {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- HEADER -->
+
+    <header class="site-header">
+        <div class="header-container">
+
+            <a href="/" class="brand">
+                TraceRoot
+            </a>
+
+            <nav class="main-nav" aria-label="Main navigation">
+                <a href="/">Home</a>
+                <a href="/crops" class="active">Crops</a>
+                <a href="#districts">Districts</a>
+                <a href="#market-rates">Market Rates</a>
+            </nav>
+
+        </div>
+    </header>
+
+
+    <main>
+
+        <!-- HERO -->
+
+        <section class="hero">
+
+            <h1>Telangana Agricultural Crops</h1>
+
+            <p>
+                Explore important crops cultivated across Telangana
+                and view available agricultural market price information
+                through the TraceRoot platform.
+            </p>
+
+            <a href="#market-rates" class="hero-button">
+                View Market Rates
+            </a>
+
+        </section>
+
+
+        <!-- CROP INFORMATION -->
+
+        <section class="container" id="crop-information">
+
+            <div class="section-heading">
+                <h2>Major Crops of Telangana</h2>
+
+                <p>
+                    Explore important agricultural crops and their uses.
+                </p>
+            </div>
+
+
+            <div class="crop-grid">
+
+
+                <!-- COTTON -->
+
+                <article class="crop-card">
+
+                    <div class="crop-image-wrap">
+
+                        <img
+                            class="crop-image"
+                            src="https://commons.wikimedia.org/wiki/Special:FilePath/Cotton_plant_in_a_field.jpg"
+                            alt="Cotton plant growing in a field in Nalgonda"
+                            loading="lazy"
+                            referrerpolicy="no-referrer"
+                            onerror="handleCropImageError(this)"
+                        >
+
+                        <div class="crop-image-fallback">
+                            🌱
+                            <span>Cotton</span>
+                        </div>
+
+                    </div>
+
+                    <div class="crop-content">
+
+                        <h3>Cotton</h3>
+
+                        <p>
+                            Cotton is an important commercial crop used
+                            in textile, clothing and manufacturing industries.
+                        </p>
+
+                        <span class="crop-tag">
+                            Commercial Crop
+                        </span>
+
+                        <small class="image-credit">
+                            Photo:
+                            <a href="https://commons.wikimedia.org/wiki/File:Cotton_plant_in_a_field.jpg"
+                               target="_blank"
+                               rel="noopener noreferrer">
+                                Wikimedia Commons
+                            </a>
+                        </small>
+
+                    </div>
+
+                </article>
+
+
+                <!-- PADDY -->
+
+                <article class="crop-card">
+
+                    <div class="crop-image-wrap">
+
+                        <img
+                            class="crop-image"
+                            src="https://commons.wikimedia.org/wiki/Special:FilePath/Paddy_Crop-_Rice_Field.jpg"
+                            alt="Paddy rice crop growing in a field"
+                            loading="lazy"
+                            referrerpolicy="no-referrer"
+                            onerror="handleCropImageError(this)"
+                        >
+
+                        <div class="crop-image-fallback">
+                            🌾
+                            <span>Paddy</span>
+                        </div>
+
+                    </div>
+
+                    <div class="crop-content">
+
+                        <h3>Paddy</h3>
+
+                        <p>
+                            Paddy is a major food crop cultivated for rice,
+                            an important staple food in Telangana.
+                        </p>
+
+                        <span class="crop-tag">
+                            Food Crop
+                        </span>
+
+                        <small class="image-credit">
+                            Photo:
+                            <a href="https://commons.wikimedia.org/wiki/File:Paddy_Crop-_Rice_Field.jpg"
+                               target="_blank"
+                               rel="noopener noreferrer">
+                                Wikimedia Commons
+                            </a>
+                        </small>
+
+                    </div>
+
+                </article>
+
+
+                <!-- MAIZE -->
+
+                <article class="crop-card">
+
+                    <div class="crop-image-wrap">
+
+                        <img
+                            class="crop-image"
+                            src="https://commons.wikimedia.org/wiki/Special:FilePath/Corn_field.jpg"
+                            alt="Maize corn field"
+                            loading="lazy"
+                            referrerpolicy="no-referrer"
+                            onerror="handleCropImageError(this)"
+                        >
+
+                        <div class="crop-image-fallback">
+                            🌽
+                            <span>Maize</span>
+                        </div>
+
+                    </div>
+
+                    <div class="crop-content">
+
+                        <h3>Maize</h3>
+
+                        <p>
+                            Maize is used for food, animal feed
+                            and different food-processing products.
+                        </p>
+
+                        <span class="crop-tag">
+                            Food and Feed Crop
+                        </span>
+
+                        <small class="image-credit">
+                            Photo:
+                            <a href="https://commons.wikimedia.org/wiki/File:Corn_field.jpg"
+                               target="_blank"
+                               rel="noopener noreferrer">
+                                Wikimedia Commons
+                            </a>
+                        </small>
+
+                    </div>
+
+                </article>
+
+
+                <!-- WHEAT -->
+
+                <article class="crop-card">
+
+                    <div class="crop-image-wrap">
+
+                        <img
+                            class="crop-image"
+                            src="https://commons.wikimedia.org/wiki/Special:FilePath/Field_of_wheat.jpg"
+                            alt="Golden wheat crop growing in a field"
+                            loading="lazy"
+                            referrerpolicy="no-referrer"
+                            onerror="handleCropImageError(this)"
+                        >
+
+                        <div class="crop-image-fallback">
+                            🌾
+                            <span>Wheat</span>
+                        </div>
+
+                    </div>
+
+                    <div class="crop-content">
+
+                        <h3>Wheat</h3>
+
+                        <p>
+                            Wheat is a cereal crop used to prepare flour,
+                            bread and several food products.
+                        </p>
+
+                        <span class="crop-tag">
+                            Cereal Crop
+                        </span>
+
+                        <small class="image-credit">
+                            Photo:
+                            <a href="https://commons.wikimedia.org/wiki/File:Field_of_wheat.jpg"
+                               target="_blank"
+                               rel="noopener noreferrer">
+                                Wikimedia Commons
+                            </a>
+                        </small>
+
+                    </div>
+
+                </article>
+
+
+                <!-- GREEN CHILLI -->
+
+                <article class="crop-card">
+
+                    <div class="crop-image-wrap">
+
+                        <img
+                            class="crop-image"
+                            src="https://commons.wikimedia.org/wiki/Special:FilePath/Green_chilly_plant.jpg"
+                            alt="Green chilli peppers growing on a plant"
+                            loading="lazy"
+                            referrerpolicy="no-referrer"
+                            onerror="handleCropImageError(this)"
+                        >
+
+                        <div class="crop-image-fallback">
+                            🌶️
+                            <span>Green Chilli</span>
+                        </div>
+
+                    </div>
+
+                    <div class="crop-content">
+
+                        <h3>Green Chilli</h3>
+
+                        <p>
+                            Fresh green chilli is cultivated for vegetable
+                            markets and spice production.
+                        </p>
+
+                        <span class="crop-tag">
+                            Fresh Spice Crop
+                        </span>
+
+                        <small class="image-credit">
+                            Photo:
+                            <a href="https://commons.wikimedia.org/wiki/File:Green_chilly_plant.jpg"
+                               target="_blank"
+                               rel="noopener noreferrer">
+                                Wikimedia Commons
+                            </a>
+                        </small>
+
+                    </div>
+
+                </article>
+
+
+                <!-- DRY RED CHILLI -->
+
+                <article class="crop-card">
+
+                    <div class="crop-image-wrap">
+
+                        <img
+                            class="crop-image zoom-dry-chilli"
+                            src="https://commons.wikimedia.org/wiki/Special:FilePath/Dried_Red_Chili.jpg"
+                            alt="Dried red chillies at an Indian village market"
+                            loading="lazy"
+                            referrerpolicy="no-referrer"
+                            onerror="handleCropImageError(this)"
+                        >
+
+                        <div class="crop-image-fallback">
+                            🌶️
+                            <span>Dry Red Chilli</span>
+                        </div>
+
+                    </div>
+
+                    <div class="crop-content">
+
+                        <h3>Dry Red Chilli</h3>
+
+                        <p>
+                            Red chilli is harvested and dried for use
+                            in food products and spice markets.
+                        </p>
+
+                        <span class="crop-tag">
+                            Dry Spice Crop
+                        </span>
+
+                        <small class="image-credit">
+                            Photo:
+                            <a href="https://commons.wikimedia.org/wiki/File:Dried_Red_Chili.jpg"
+                               target="_blank"
+                               rel="noopener noreferrer">
+                                Wikimedia Commons
+                            </a>
+                        </small>
+
+                    </div>
+
+                </article>
+
+
+                <!-- TURMERIC -->
+
+                <article class="crop-card">
+
+                    <div class="crop-image-wrap">
+
+                        <img
+                            class="crop-image"
+                            src="https://commons.wikimedia.org/wiki/Special:FilePath/Turmeric_farm.jpg"
+                            alt="Turmeric plants growing in an Indian agricultural field"
+                            loading="lazy"
+                            referrerpolicy="no-referrer"
+                            onerror="handleCropImageError(this)"
+                        >
+
+                        <div class="crop-image-fallback">
+                            🟡
+                            <span>Turmeric</span>
+                        </div>
+
+                    </div>
+
+                    <div class="crop-content">
+
+                        <h3>Turmeric</h3>
+
+                        <p>
+                            Turmeric is an important spice crop used in
+                            cooking and food-processing products.
+                        </p>
+
+                        <span class="crop-tag">
+                            Spice Crop
+                        </span>
+
+                        <small class="image-credit">
+                            Photo:
+                            <a href="https://commons.wikimedia.org/wiki/File:Turmeric_farm.jpg"
+                               target="_blank"
+                               rel="noopener noreferrer">
+                                Wikimedia Commons
+                            </a>
+                        </small>
+
+                    </div>
+
+                </article>
+
+
+            </div>
+
+        </section>
+
+
+        <!-- ALL 33 TELANGANA DISTRICTS -->
+
+        <section class="district-section" id="districts">
+
+            <div class="container">
+
+                <div class="section-heading">
+
+                    <h2>All 33 Districts of Telangana</h2>
+
+                    <p>
+                        Explore the districts covered by TraceRoot.
+                    </p>
+
+                </div>
+
+
+                <div class="district-grid">
+
+                    <div class="district-item">Adilabad</div>
+
+                    <div class="district-item">Bhadradri Kothagudem</div>
+
+                    <div class="district-item">Hanumakonda</div>
+
+                    <div class="district-item">Hyderabad</div>
+
+                    <div class="district-item">Jagtial</div>
+
+                    <div class="district-item">Jangaon</div>
+
+                    <div class="district-item">Jayashankar Bhupalpally</div>
+
+                    <div class="district-item">Jogulamba Gadwal</div>
+
+                    <div class="district-item">Kamareddy</div>
+
+                    <div class="district-item">Karimnagar</div>
+
+                    <div class="district-item">Khammam</div>
+
+                    <div class="district-item">Kumuram Bheem</div>
+
+                    <div class="district-item">Mahabubabad</div>
+
+                    <div class="district-item">Mahabubnagar</div>
+
+                    <div class="district-item">Mancherial</div>
+
+                    <div class="district-item">Medak</div>
+
+                    <div class="district-item">Medchal-Malkajgiri</div>
+
+                    <div class="district-item">Mulugu</div>
+
+                    <div class="district-item">Nagarkurnool</div>
+
+                    <div class="district-item">Nalgonda</div>
+
+                    <div class="district-item">Narayanpet</div>
+
+                    <div class="district-item">Nirmal</div>
+
+                    <div class="district-item">Nizamabad</div>
+
+                    <div class="district-item">Peddapalli</div>
+
+                    <div class="district-item">Rajanna Sircilla</div>
+
+                    <div class="district-item">Rangareddy</div>
+
+                    <div class="district-item">Sangareddy</div>
+
+                    <div class="district-item">Siddipet</div>
+
+                    <div class="district-item">Suryapet</div>
+
+                    <div class="district-item">Vikarabad</div>
+
+                    <div class="district-item">Wanaparthy</div>
+
+                    <div class="district-item">Warangal</div>
+
+                    <div class="district-item">Yadadri Bhuvanagiri</div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- MARKET RATES -->
+
+        <section class="container market-section" id="market-rates">
+
+            <div class="section-heading">
+
+                <h2>Telangana Crop Market Rates</h2>
+
+                <p>
+                    Select a crop and district to view available
+                    agricultural market-rate records.
+                </p>
+
+            </div>
+
+
+            <!-- FILTERS -->
+
+            <div class="filter-row">
+
+
+                <div class="filter-group">
+
+                    <label for="cropFilter">
+                        Select Crop
+                    </label>
+
+                    <select id="cropFilter">
+
+                        <option value="all">All Crops</option>
+
+                        <option value="cotton">Cotton</option>
+
+                        <option value="paddy">Paddy</option>
+
+                        <option value="maize">Maize</option>
+
+                        <option value="wheat">Wheat</option>
+
+                        <option value="chilli">Chilli</option>
+
+                        <option value="turmeric">Turmeric</option>
+
+                    </select>
+
+                </div>
+
+
+                <div class="filter-group">
+
+                    <label for="districtFilter">
+                        Select Telangana District
+                    </label>
+
+                    <select id="districtFilter">
+
+                        <option value="all">All 33 Districts</option>
+
+                        <option value="Adilabad">Adilabad</option>
+
+                        <option value="Bhadradri Kothagudem">Bhadradri Kothagudem</option>
+
+                        <option value="Hanumakonda">Hanumakonda</option>
+
+                        <option value="Hyderabad">Hyderabad</option>
+
+                        <option value="Jagtial">Jagtial</option>
+
+                        <option value="Jangaon">Jangaon</option>
+
+                        <option value="Jayashankar Bhupalpally">Jayashankar Bhupalpally</option>
+
+                        <option value="Jogulamba Gadwal">Jogulamba Gadwal</option>
+
+                        <option value="Kamareddy">Kamareddy</option>
+
+                        <option value="Karimnagar">Karimnagar</option>
+
+                        <option value="Khammam">Khammam</option>
+
+                        <option value="Kumuram Bheem">Kumuram Bheem</option>
+
+                        <option value="Mahabubabad">Mahabubabad</option>
+
+                        <option value="Mahabubnagar">Mahabubnagar</option>
+
+                        <option value="Mancherial">Mancherial</option>
+
+                        <option value="Medak">Medak</option>
+
+                        <option value="Medchal-Malkajgiri">Medchal-Malkajgiri</option>
+
+                        <option value="Mulugu">Mulugu</option>
+
+                        <option value="Nagarkurnool">Nagarkurnool</option>
+
+                        <option value="Nalgonda">Nalgonda</option>
+
+                        <option value="Narayanpet">Narayanpet</option>
+
+                        <option value="Nirmal">Nirmal</option>
+
+                        <option value="Nizamabad">Nizamabad</option>
+
+                        <option value="Peddapalli">Peddapalli</option>
+
+                        <option value="Rajanna Sircilla">Rajanna Sircilla</option>
+
+                        <option value="Rangareddy">Rangareddy</option>
+
+                        <option value="Sangareddy">Sangareddy</option>
+
+                        <option value="Siddipet">Siddipet</option>
+
+                        <option value="Suryapet">Suryapet</option>
+
+                        <option value="Vikarabad">Vikarabad</option>
+
+                        <option value="Wanaparthy">Wanaparthy</option>
+
+                        <option value="Warangal">Warangal</option>
+
+                        <option value="Yadadri Bhuvanagiri">Yadadri Bhuvanagiri</option>
+
+                    </select>
+
+                </div>
+
+
+                <button
+                    type="button"
+                    class="refresh-button"
+                    id="refreshRates">
+
+                    ↻ Refresh Rates
+
+                </button>
+
+            </div>
+
+
+            <!-- STATUS -->
+
+            <div
+                class="status"
+                id="marketStatus"
+                role="status"
+                aria-live="polite">
+
+                <span class="status-dot"></span>
+
+                <span id="marketStatusText">
+                    Loading market rates...
+                </span>
+
+            </div>
+
+
+            <!-- LOADING -->
+
+            <div
+                id="marketLoading"
+                class="market-message"
+                aria-live="polite">
+
+                Loading market data. Please wait...
+
+            </div>
+
+
+            <!-- EMPTY -->
+
+            <div
+                id="marketEmpty"
+                class="market-message"
+                hidden>
+
+                No market records found for the selected crop and district.
+
+            </div>
+
+
+            <!-- ERROR -->
+
+            <div
+                id="marketError"
+                class="market-message"
+                role="alert"
+                hidden>
+
+                Unable to load market rates. Please try again.
+
+            </div>
+
+
+            <!-- MARKET TABLE -->
+
+            <div
+                class="table-wrap"
+                id="marketTableWrapper"
+                hidden>
+
+                <table class="market-table">
+
+                    <thead>
+
+                        <tr>
+
+                            <th>Crop</th>
+
+                            <th>District</th>
+
+                            <th>Market</th>
+
+                            <th>Min Price (₹)</th>
+
+                            <th>Max Price (₹)</th>
+
+                            <th>Modal Price (₹)</th>
+
+                            <th>Date</th>
+
+                            <th>Source</th>
+
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody id="marketRatesBody"></tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <!-- FOOTER -->
+
+    <footer class="footer">
+
+        <p>
+            &copy; <span id="currentYear"></span>
+            TraceRoot. Agricultural Market Information.
+        </p>
+
+        <p>
+            Crop photographs: Wikimedia Commons.
+            See individual image-source links for attribution and licence details.
+        </p>
+
+    </footer>
+
+
+    <!-- IMAGE FALLBACK AND CURRENT YEAR -->
+
+    <script>
+        "use strict";
+
+        function handleCropImageError(img) {
+
+            if (!img) {
+                return;
+            }
+
+            img.style.display = "none";
+
+            const fallback =
+                img.parentElement.querySelector(".crop-image-fallback");
+
+            if (fallback) {
+                fallback.style.display = "flex";
+            }
+
+        }
+
+
+        document.addEventListener("DOMContentLoaded", function () {
+
+            // Set current year.
+
+            const yearElement =
+                document.getElementById("currentYear");
+
+            if (yearElement) {
+                yearElement.textContent =
+                    new Date().getFullYear();
+            }
+
+
+            // Check images that failed before event handler execution.
+
+            document.querySelectorAll(".crop-image").forEach(function (img) {
+
+                if (img.complete && img.naturalWidth === 0) {
+                    handleCropImageError(img);
+                }
+
+            });
+
+        });
+
+    </script>
+
+<!-- TRACE ROOT MARKET RATES JAVASCRIPT -->
+    <script src="{{ url_for('static', filename='crops.js') }}" defer></script>
+</body>
+</html>
